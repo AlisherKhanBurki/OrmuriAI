@@ -1037,18 +1037,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function detectInputLanguage(text) {
     if (!text) return currentLanguage || 'en';
-    // Distinctive Pashto characters or typical particles
-    const pashtoCharsRegex = /[\u069A\u0696\u06BC\u06CD\u06D0\u0626\u0685\u0681]/; // ښ, ږ, ڼ, ۍ, ې, ئ, څ, ځ
-    const pashtoWordsRegex = /\b(او|په|کې|سره|څنګه|ولې|څه|دی|دغه|ژبه|پوښتنه|زده|کړئ|ورکړئ)\b/;
-    if (pashtoCharsRegex.test(text) || pashtoWordsRegex.test(text)) {
-      return 'ps';
-    }
+    // Count only genuinely Pashto-distinctive letters (excluding ئ which is heavily used in Urdu: بتائیں، گائے، بھائی)
+    const psCharMatches = text.match(/[\u069A\u0696\u06BC\u06CD\u06D0\u0685\u0681]/g) || [];
+    const psWordMatches = text.match(/\b(او|په|کې|سره|څنګه|ولې|څه|دی|دغه|ژبه|پوښتنه|زده|کړئ|ورکړئ)\b/g) || [];
+    const psScore = psCharMatches.length * 2 + psWordMatches.length * 3;
 
-    // Distinctive Urdu characters or typical words
-    const urduCharsRegex = /[\u06BA\u06D2\u0679\u0688\u0691\u06C1\u06BE]/; // ں, ے, ٹ, ڈ, ڑ, ہ, ھ
-    const urduWordsRegex = /\b(اور|کیا|ہے|ہیں|تھا|تھی|تھے|میں|کے|کی|کو|سے|پر|بتائیں|سکھائیں|اردو|کیوں)\b/;
-    if (urduCharsRegex.test(text) || urduWordsRegex.test(text)) {
+    // Distinctive Urdu letters and high-frequency Urdu words
+    const urCharMatches = text.match(/[\u06BA\u06D2\u0679\u0688\u0691\u06C1\u06BE]/g) || [];
+    const urWordMatches = text.match(/\b(اور|کیا|ہے|ہیں|تھا|تھی|تھے|میں|کے|کی|کو|سے|پر|بتائیں|سکھائیں|اردو|کیوں|کہتے)\b/g) || [];
+    const urScore = urCharMatches.length * 2 + urWordMatches.length * 3;
+
+    if (urScore > psScore && urScore > 0) {
       return 'ur';
+    }
+    if (psScore > urScore && psScore > 0) {
+      return 'ps';
     }
 
     const arabicScriptCount = (text.match(/[\u0600-\u06FF]/g) || []).length;
@@ -1210,7 +1213,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const outputLang = finalData.detected_lang || inputLang;
       
       // Render Content with clean asterisks and proper language matching
-      renderOrmuriOutput(parsed, outputLang);
+      renderOrmuriOutput(parsed, outputLang, finalData.english_grounding || '');
 
       // DIRECTLY REPLACE "Ready to Generate" with the finished output tab
       if (currentTab === 'corpus') {
@@ -1245,7 +1248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function renderOrmuriOutput(parsed, queryLang = 'en') {
+  function renderOrmuriOutput(parsed, queryLang = 'en', groundingFallback = '') {
     hasGenerated = true;
 
     // Replace all '*' symbols in the model's response with a space
@@ -1258,9 +1261,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Client-side recovery if translation was omitted from parsed dictionary but present in raw_text
     if (!cleanedTrans && parsed.raw_text) {
-      const match = parsed.raw_text.match(/(?:^|\n)\s*(?:#{1,4}|\*{2,3}|\d+[\.\)])\s*.*?(?:Translation|Meaning|Notes|Gloss|Vocabulary|Dialogue|Explanation|Breakdown|ترجمہ|معنی|تشریح|وضاحت|ژباړه|معنا).*?\n+([\s\S]+)$/i);
+      const strippedRaw = parsed.raw_text.replace(/<morphological_scratchpad>[\s\S]*?(?:<\/morphological_scratchpad>|(?=(?:#{1,4}|\*{2,3})\s*(?:Polished|Ormuri)))/gi, '');
+      const match = strippedRaw.match(/(?:^|\n)\s*(?:#{1,4}\s+|\*{2,3}\s*|\d+[\.\)]\s*)[^\n]*(?:Translation|Meaning|Notes|Gloss|Explanation|Breakdown|Analysis|Answer|Summary|ترجمہ|ترجمه|معنی|تشریح|وضاحت|ژباړه|معنا|توضیحات)[^\n]*\n+([\s\S]+)$/i);
       if (match) {
         cleanedTrans = cleanAsterisks(match[1].trim());
+      }
+    }
+    if (!cleanedTrans && groundingFallback) {
+      const intentMatch = groundingFallback.match(/DIRECT_INTENT:\s*([^\n]+)/i);
+      if (intentMatch) {
+        cleanedTrans = intentMatch[1].trim();
       }
     }
 
@@ -1319,6 +1329,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function formatProse(text) {
     if (!text) return '';
     return cleanAsterisks(text)
+      .replace(/^\s*#{1,4}\s+/gm, '')
       .split('\n\n')
       .map(p => p.trim())
       .filter(p => p.length > 0)

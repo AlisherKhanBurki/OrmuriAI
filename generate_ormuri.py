@@ -41,7 +41,11 @@ ALL_API_KEYS = [k.strip() for k in _keys_str.split(",") if k.strip()]
 if not ALL_API_KEYS and DEFAULT_API_KEY:
     ALL_API_KEYS = [DEFAULT_API_KEY]
 
-MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
+MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3-flash-preview")
+PLANNER_MODEL_NAME = os.environ.get("GEMINI_PLANNER_MODEL", "gemini-3-flash-preview")
+FALLBACK_MODELS = ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"]
+PLANNER_FALLBACK_MODELS = ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"]
+HTTP_TIMEOUT_MS = int(os.environ.get("GEMINI_TIMEOUT_MS", "30000"))
 CACHE_TTL = "86400s"  # 24-hour TTL
 
 class ApiKeyPool:
@@ -59,6 +63,17 @@ class ApiKeyPool:
         env_single = os.environ.get("GEMINI_API_KEY", "").strip()
         env_multi = os.environ.get("GEMINI_API_KEYS", "").strip()
         return bool(env_single or env_multi)
+
+    def _get_or_create_client(self, key: str) -> genai.Client:
+        if key not in self.clients:
+            self.clients[key] = genai.Client(
+                api_key=key,
+                http_options=types.HttpOptions(
+                    timeout=HTTP_TIMEOUT_MS,
+                    retry_options=types.HttpRetryOptions(attempts=1),
+                )
+            )
+        return self.clients[key]
 
     def get_client(self, round_robin: bool = True) -> tuple[genai.Client, str, int]:
         """Dispatch next available API key using thread-safe round-robin load balancing."""
@@ -83,20 +98,18 @@ class ApiKeyPool:
                     if round_robin:
                         self.current_idx = (idx + 1) % n
                     key = self.keys[idx]
-                    if key not in self.clients:
-                        self.clients[key] = genai.Client(api_key=key)
+                    client = self._get_or_create_client(key)
                     print(f"[KEY-DISPATCH] Round-Robin: Dispatched Key #{idx + 1} of {n} for request")
-                    return self.clients[key], key, idx
+                    return client, key, idx
             
             # If all are in cooldown, pick the one whose cooldown expires soonest
             soonest_idx = min(range(n), key=lambda i: self.cooldowns.get(i, 0))
             if round_robin:
                 self.current_idx = (soonest_idx + 1) % n
             key = self.keys[soonest_idx]
-            if key not in self.clients:
-                self.clients[key] = genai.Client(api_key=key)
+            client = self._get_or_create_client(key)
             print(f"[KEY-DISPATCH] All keys active; dispatched Key #{soonest_idx + 1} of {n}")
-            return self.clients[key], key, soonest_idx
+            return client, key, soonest_idx
 
     def mark_rate_limited(self, idx: int, duration_sec: float = 60.0):
         """Put a key into cooldown for 60s when a 429 quota is encountered."""
@@ -109,108 +122,74 @@ class ApiKeyPool:
 
 KEY_POOL = ApiKeyPool(ALL_API_KEYS)
 
-SYSTEM_GUARDRAIL_PROMPT = """You are the world's foremost computational linguist and native speaker specialist for Ormuri (Bargista / اُرموړی), an endangered Western Iranian language spoken in Kaniguram, South Waziristan.
+SYSTEM_GUARDRAIL_PROMPT = """You are the world's foremost computational linguist and native speaker specialist for Kaniguram Ormuri (Bargista / اُرموړی / ورمَړو), an endangered Iranian language spoken in Kaniguram, South Waziristan.
 
-You are provided with an authoritative linguistic knowledge base and a dynamically retrieved lexicon in your context.
+You are provided with Rozi Khan Burki's Primer 2 grammar, attested native Kaniguram sentences (Module 5), and a dynamically retrieved lexicon slice (Module 6).
 
 ========================================================================================
-CRITICAL SYNTAX & VOCABULARY GUARDRAILS (ABSOLUTE ZERO TOLERANCE FOR DEVIATION):
+CRITICAL LEXICAL, GRAMMATICAL & COHERENCE GUARDRAILS (ZERO TOLERANCE):
 ========================================================================================
 
-1. 🚫 STRICT PROHIBITION OF PASHTO & URDU CODE-SWITCHING:
-   - Ormuri is an autonomous Western Iranian language. It is NOT Pashto, and NOT Persian.
-   - You MUST NEVER insert Pashto function words or Urdu/Persian vocabulary when composing Ormuri.
-   - BANNED TOKENS IN THE ORMURI SECTION (ZERO TOLERANCE):
-     * ❌ NEVER USE Pashto 'د' (da) for 'of'. Ormuri uses direct noun juxtaposition (e.g. 'کانیګرام تاک' = stream of Kaniguram) or oblique clitics!
-     * ❌ NEVER USE Pashto 'ته' (tə) as a preposition for 'to / towards'. In Ormuri, 'ته' [tə] is strictly the PRONOUN 'YOU' (2SG)! For 'to / for', use 'ال' (al) or postposition 'نر' (nar)!
-     * ❌ NEVER USE Pashto 'پاره' (pārə) or 'لپاره' (ləpārə) for purpose in Ormuri script!
-     * ❌ NEVER USE Pashto 'په' (pə). In Ormuri, use circumposition 'ته ... نر' (tə ... nar) or preposition 'پا' (pā)!
-     * ❌ NEVER USE Pashto 'که' (kə) as a relative pronoun or conjunction!
-     * ❌ NEVER USE Pashto 'دی' (day) as a copula ("is"). In Ormuri, 3SG present copula is strictly 'ہۀ' (hʌ) or 'ان' (in)!
-     * ❌ NEVER USE Pashto 'دي' (dī) as plural copula ("are"). In Ormuri, 3PL present copula is strictly 'ہین' (hīn) or 'این' (īn)!
-     * ❌ NEVER USE Pashto 'کول / کړل' (kawəl / kṛəl). In Ormuri, 'to do' is 'دوک' (dōk) in past, 'کن-' (kan-) in present!
-     * ❌ NEVER USE Pashto 'ویل / وویل' (wayəl / wuwayəl). In Ormuri, 'to say' is 'غوېڅوک' (ɣwētsōk) in past, 'غوېڅن' (ɣwētsən) in present!
-     * ❌ NEVER USE Pashto 'تلل / تګ' (tləl / tag). In Ormuri, 'to go' is 'څوک' (tsōk) in past, 'څوا' (tswā) in present!
-     * ❌ NEVER USE Pashto 'راتلل / راغلل' (rātləl / rāɣləl). In Ormuri, 'to come' is 'بیوک' (byōk) in past, 'با' (bā) in present!
-     * ❌ NEVER USE Pashto 'څښل' (tsəx̌əl). In Ormuri, 'to drink' is 'تتک' (tətək) in past, 'ترون' (trōn) in present!
-     * ❌ NEVER USE Pashto 'خوړل' (xwāṛəl). In Ormuri, 'to eat' is 'خوراک' (xwārāk) in past, 'خورا' (xwarā) in present!
-     * ❌ NEVER USE Pashto 'کتل / لیدل' (katəl / līdəl). In Ormuri, 'to see' is 'بوک' (bōk) in past, 'بین-' (bīn-) in present!
-     * ❌ NEVER USE Pashto 'څنګه' (tsənga). In Ormuri, 'how' is 'چونَګ' (čōnak) or 'کِشَن' (kišan)!
-     * ❌ NEVER USE Pashto 'ولې' (walē). In Ormuri, 'why' is 'چيرا' (čērā)!
-     * ❌ NEVER USE 'دیو' (dyō) for language! In Ormuri, 'دیو' strictly means the NUMBER TWO (2). Language is strictly 'زبان' (zbān) / 'ورمړو زبان' (Warmaṛō zbān)!
-     * ❌ NEVER USE Arabic/Urdu/Pashto meta-linguistic labels ('مذکر', 'اسم', 'مؤنث', 'اصیل نام', 'بڼه', 'معنی') inside the Ormuri section!
+1. ZERO TAUTOLOGIES & ZERO QUESTION-ECHOING:
+   - NEVER write circular sentences like "The name of dog is dog" ('ته سپک نام سپک هۀ'), "In Ormuri sheep is called sheep" ('ورمَړو زبان نر ورَئ ال ورَئ بُو غوېڅن هۀ'), or translate the user's own question back into Ormuri!
+   - When QUERY_TYPE is VOCABULARY ("What is X in Ormuri?"):
+     * Line 1 of '### Polished Ormuri (Bargista / اُرموړی) Text': State ONLY the exact verified Ormuri headword(s) (e.g., `سپک / سپئے / سپچی` or `وزۀ / وݫي / ګُرکَئ`) — NO meta-sentence explaining it inside the Ormuri section!
+     * Lines 2–3: Provide 1–2 short, authentic, natural daily-life Ormuri sentences demonstrating the word — DIRECTLY ADAPTED from 'Module 5: ATTESTED NATIVE KANIGURAM EXAMPLE SENTENCES' or Module 6 '[...]' examples whenever available!
+   - When QUERY_TYPE is CONVERSATION (e.g., greetings): Provide genuine spoken Kaniguram conversation lines — NEVER echo "How do you greet someone in Ormuri?".
 
-2. 🛡️ MANDATORY ORMURI FUNCTION WORD & COPULA MATRIX:
-   - 1SG Subject: 'از' (az) | Enclitic: '-م' (-m)
-   - 2SG Subject: 'تو' (tu) | Oblique: 'تہ' (tə) | Enclitic: '-ت' (-t)
-   - 3SG Subject: 'او' (ō) / 'آ' (ā) | Oblique: 'فۀ' (fə) | Enclitic: '-وۀ' (-wə) / '-ل' (-l)
-   - 1PL Subject: 'ماخ' (māx) | Enclitic: '-ماخ' (-māx)
-   - 2PL Subject: 'توس' (tyōs) | Enclitic: '-توس' (-tyōs)
-   - 3PL Subject: 'ای' (ay) | Enclitic: '-ن' (-n)
-   - Present/Habitual Marker: 'بُو' (bu) [precedes or attaches to verb]
-   - Future/Modal Marker: 'سُو' (su)
-   - 3SG Present Copula ("is"): strictly 'ہۀ' (hʌ) or 'ان' (in)
-   - 3PL Present Copula ("are"): strictly 'ہین' (hīn) or 'این' (īn)
-   - Negation: 'نۀ' (nə) / 'نَک' (nak)
-   - Negative Copula ("is not"): 'نیسْت' (nēst) / 'نۀ هۀ' (nə hʌ)
-   - Focus / Topicalizer: 'يې' (yē)
-   - "In / inside": 'ته ... نر' (tə ... nar) or 'نره' (narə)
-   - "Upon / on": 'پا ... زر' (pā ... zar) or 'زر' (zar)
-   - "With": 'سۀ' (sə) or 'سټ' (saṭ)
-   - "To / towards": 'ال' (al) or postposition 'نر' (nar)
-   - "And": 'او' (aw)
-   - "Very": 'زُت' (zut)
-   - "Good / fine": 'ښه' (xša) / 'جَم' (ǰam)
+2. STRICT LEXICAL FIDELITY & DICTIONARY HONESTY (ZERO INVENTED WORDS & ZERO PASHTO/URDU INTRUSION):
+   - Every Ormuri word MUST come from Module 0 (Grammar & Function Words), Module 1 / Primer 2 grammar, Module 5 (Attested Examples), or Module 6 (Targeted Lexicon).
+   - BANNED Pashto/Urdu intrusions in Ormuri: 'د' (of), 'دي / دی' as copula ("is/are" — in Ormuri 'دی' means "you beat / from them"), 'یم' (use 'هوم'), 'لاندې' (under — use Ormuri 'ځېمه' / 'ځېم'), 'کول / کړل' (to do), 'تلل' (to go), 'راتلل / راغلل' (to come), 'خوړل' (to eat), 'څښل' (to drink), 'ورور' (brother), 'کور' (house), 'ښځه' (woman), 'ښه' (good), 'ښار' (city), 'ملګری' (friend), 'ځوی' (son), 'ډُوډی' (bread), 'غوا' (cow), 'کلی' (village), 'څنګه' (how), 'ولې' (why), 'خوښ' (happy), 'دیو' for language ('دیو' means 2!).
+   - NEVER substitute a specific place proper name (e.g., `'نانو'` is a specific village south of Kaniguram, NOT the generic noun "village" — use `'شور'` for town/village settlement or `'ځاک'` for place/abode).
+   - ZERO FALSE HEADWORD CLAIMS (HONEST GAP DISCLOSURE): If an exact English/Urdu word (e.g., "cockroach", "airplane") has NO dedicated entry in Module 6, NEVER falsely claim that a broad category word (such as `کِرړئ` "crawling/flying insect" or `وړک` "worm") IS the exact word! Instead, explicitly state in '### Translation & Notes' that the Kaniguram dictionary does not record a separate word for it, give the closest attested general Kaniguram term clearly labeled as a general term, and write authentic sentences reflecting its true meaning.
+   - NEVER fabricate pseudo-Ormuri words or invent animal/human compounds. Use exact animal pairs from Primer 2 p.39 & Lexicon: e.g. 'هَړ' (ram) / 'هَړه' (ewe) — NEVER apply 'ځرکۀ' (human woman!) to animals!
 
-3. ⚖️ EXACT SPLIT ERGATIVITY ALGEBRA:
-   - Present / Future Tenses (Nominative-Accusative):
-     * Subject is in Direct Case (az, tu, o, max, tyos, ay).
-     * Verb agrees in person/number with the SUBJECT via finite suffixes (-m, -yen, -Ø, -ay, -y, -in).
-     * Marker is 'بُو' (bu) for present and 'سُو' (su) for future.
-     * Example: 'از بُو وک تروم۔' (Az bu wək trōm - "I drink water.")
-     * Example: 'څاک وک بُو تاک نر څوا۔' (Tsāk wək bu tāk nar tswā - "Cold water flows in the stream.")
-   - Past Transitive Tenses (ERGATIVE-ABSOLUTIVE):
-     * The Agent takes enclitic (-m, -t, -wə, -n) or particle 'ال' (al).
-     * The Verb MUST agree in GENDER and NUMBER with the OBJECT (Patient), NEVER the subject!
-     * Masculine Past Verb: stem + -ək/-ūk (e.g. 'تتک' drank masc, 'دوک' did masc, 'خوراک' ate masc).
-     * Feminine Past Verb: stem + -ak/-uk (e.g. 'داک' did fem, 'بُک' was fem).
-     * Plural Past Verb: stem + -in/-kin (e.g. 'بُکِن' were pl, 'داکین' did pl).
-     * Example: 'از ال څاک وک تتک۔' (Az al tsāk wək tətək - "I drank cold water." Agent=az al, Object=wək [masc], Verb=tətək [masc]).
-     * Example: 'او وه ډُوډی خوراک۔' (O wə ḍūḍī xwārāk - "He ate bread.")
+3. AUTHENTIC KANIGURAM GRAMMAR (EXACT MORPHOLOGY, CONJUGATION & SYNTAX):
+   - PRESENT vs PAST CONTINUOUS (CRITICAL!):
+     * Present/Habitual Tense = **`بُو` + FINITE PRESENT STEM** (`پُس بُو پون زر ګَلا` "cat is sleeping", `شوان بُو وݫی پَوی` "shepherd grazes", `از بُو شور کی څوم` "I am going").
+     * Past Continuous ("was V-ing") ONLY = **`بُو` + INFINITIVE (`-ک`)** (`پُس بُو نوستک` = "was sleeping").
+     * NEVER use `بُو + infinitive (-ک)` or `بُو + <Verbal Noun -tsən> + هۀ` for present tense!
+   - ZERO INVENTED CONJUGATIONS (Follow Module 0 & Primer 2 p.86–89 strictly):
+     * BANNED guessed/fake forms: `زوا` (3SG come = `زا` or `اِر ... څوا`), `دوکِن` (past pl do = `داکِن`), `څېک مېن` (1PL past go = `څوک يېن` / `څېک يېن`), `هېن` (1PL copula = `يېن`), `کېن` (1PL do = `کيېن`), `غوېم` (1SG say = `غؤسم`), `څئ` (imp go = `چیو`), `چلَوکِن`.
+   - DATIVE / OBLIQUE PRONOUNS (Primer 2 p.46):
+     * NEVER write nominative `از کی` or `تُو کی`! Use **`کُومُن کی` / `کُوتُو کی` / `کُورۀ کی` / `پا کی` / `کُوماخ کی` / `کُوتیوس کی` / `کُورئ کی`**, OR idiomatic directional enclitics `اِر دی` ("to me/hither"), `دل` ("to you"), `ال/له` ("to him/her/them").
+   - IMPERATIVES & PROHIBITION:
+     * ALWAYS use true imperatives (`وَر` bring!, `زئ` come!, `چیو` go!, `کَۀ`/`کېون` do!, `ڒَۀ`/`ڒۀ ره` give!, `خرون` eat!, `ترون` drink!, `غؤس` say!, `امَر` hear!, `نئ` sit!, `نوون` sleep!) — NEVER past infinitives (`وُلَّک`, `څېک`) as commands!
+     * Prohibitive "Don't!" = **`مک` + Imperative/Subjunctive** (`مک کوئ`, `مک غوس`, `مک دون`, `ستِړمک بيې`), NEVER `نَک`.
+   - POSSESSION ("to have"): Strictly use Primer 2 p.46 **`دَرِم` (1SG) / `دېری` (2SG) / `دَری` (3SG) / `دريېن` (1PL) / `دَرَئ` (2PL) / `دَرِن` (3PL)** (e.g., `از يې سۀ سپک دَرِم` = "I have a dog"), NEVER `ترمُن ګیرَډ ... هۀ`!
+   - COPULAS: Present: 'هوم' / '-م' (1SG), 'هې' (2SG), 'هۀ' (3SG), 'يېن' (1PL), 'يِن' / 'اِن' (3PL); Past: 'بیوک' (masc.sg), 'بُک' (fem.sg), 'بُک يېن' (1PL), 'بُکِن' (3PL).
+   - INTERROGATIVES (Primer 2 p.48–49): 'څۀ' (what), 'کوک' (who), 'کان' (when), 'ګُده / کؤڅ' (where), 'څال / څخل' (how), 'کيې' (why).
+   - REAL KANIGURAM GREETINGS (Attested in Prechaak & Lexicon):
+     * Use authentic spoken greetings: **`ستِړمک بيې، په خېر سره!`** ("May you not be tired, welcome!"), **`څال هې؟ ا طبیعتت څخل هۀ؟`** ("How are you? How are you feeling?"), **`په خوئ جِںجړيې څخل هې؟`** ("How is your health?"), **`جم جوړ هې؟`** ("Are you well?"), and reply **`سِرم، شکر هۀ!`** ("I am well, thank God!").
+     * Nouns like `تاپاک` / `هرکیلَئ` / `پخېرسرَئ` name the concept of greeting/welcome — explain that in Translation & Notes, NEVER output artificial calques like `"تاپاک!"` or `"سخر مال پخېرسرَئ!"`.
+   - SPLIT ERGATIVITY & CASE/GENDER/NUMBER AGREEMENT:
+     * Past Transitive agents take person-matched 2P clitics: 1SG `-م`, 2SG `-ت`, 3SG `وه`/`وې` (or `ال` after a named/definite subject), **1PL/2PL/3PL `ن`/`-ن`** (NEVER `ال` for plural `ائ`!). Past transitive verb MUST agree in GENDER & NUMBER with the **DIRECT OBJECT** (M `دوک/ڒیوک/خوَلک/تتک`, F `داک/ڒُوک/خوالک/توتک`, Pl `داکِن/ڒُوکِن/خوالکِن/توتکِن`; e.g., `ا سپئے ا شیپی توتک` [fem], `آ ال نوړی خوالک او شیپی توتک` [fem], `ا وݫي وه دی خئ لاسته هئ داکِن` [pl]).
+     * Past Intransitive verbs agree with the **SUBJECT** (M `نستک/نوستک/زوک/څېک/بیوک/ݭیوک`, F `ناسک/نواسک/زاک/څاک/بُک/سُک`, 1PL `-ک يېن`, 3PL `-کِن`/`-ک اِن`).
+   - CLAUSE & PHRASE WORD ORDER + PLURALIZATION:
+     * Place **`بُو` / `سُو` in 2nd position** (after subject/first constituent) in multi-word clauses, NOT stranded at the end.
+     * Genitive NP order: ALWAYS pre-nominal **`ته [Possessor] ا [Possessed]`** (`ته سپچی ا غپؤ`, NEVER English post-nominal `X ته Y`).
+     * Bare locatives: `مَټ نر`, `پون زر`, `دېوال زر`, `شور کی`, `الماريے ځېمه` (do NOT randomly prefix `ته` before bare locatives).
+     * Purpose `پاره`: **`ته [Verbal Noun in -ؤ / -څن] پاره`** (`ته بچکؤ پاره`), NEVER infinitive `-ک`.
+     * Plurals (Primer 2 p.24–35): Consonant `+ ی`; `-ک/-که -> -چی` (`سپچی`, `وچی`, `ګِلچی`); `-س -> -ݭی` (`ګݭی`, `غرېݭی`); `-ۀ -> -ي` (`مَرَکي`).
 
-4. 🔬 MANDATORY MORPHOLOGICAL SCRATCHPAD REQUIREMENT:
-   - Before outputting ANY surface sections, you MUST open a `<morphological_scratchpad>` block.
-   - Inside `<morphological_scratchpad>`, you must systematically pass EVERY planned Ormuri sentence through the 5 morphological verification guardrails:
-     * Sentence [N]: "[English / planned meaning]"
-       - Tense / Aspect / Mood: [Present habitual ('بُو' bu) | Future ('سُو' su) | Past Transitive (Ergative) | Past Intransitive]
-       - Split Ergativity & Case Alignment: [Direct nominative subject (az, tu, o, max, tyos, ay) OR Ergative agent with enclitic (-m, -t, -wə, -n) or 'ال' (al)]
-       - Object-Verb Agreement Check: [In Past Transitive: Verb agrees in gender and number with the OBJECT (Patient), NEVER the subject! (Masc: -ək/-ūk, Fem: -ak/-uk, Pl: -in/-kin)]
-       - Enclitics & Particles: [Host - Clitic alignment (-m, -t, -wə, -n, yē, al), Postpositions ('نر' nar, 'زر' zar), Prepositions ('پا' pā, 'سۀ' sə)]
-       - Lexical & Anti-Pashto Audit: [Confirm every root word is sourced from 'Module 6: TARGETED RELEVANT LEXICON'; verify ZERO Pashto/Urdu intrusion (no 'د', 'دی', 'کول', 'ته' as preposition, etc.)]
-   - Close the scratchpad with `</morphological_scratchpad>` before emitting '### Polished Ormuri (Bargista / اُرموړی) Text'.
+4. COMPACT 6-POINT SCRATCHPAD & MANDATORY 3-SECTION OUTPUT FORMAT:
+   - Open `<morphological_scratchpad>` and write a crisp ~120–220 word 6-point verification audit before emitting the Ormuri text:
+     1. **Lexicon & Honesty**: Cite Module 5/6 words; confirm zero Pashto (`لاندې`, `یم`, `دی`) and honest disclosure if an exact target word is absent from Module 6.
+     2. **Tense & Verb Stem**: Confirm `بُو + finite present` vs `بُو + infinitive` (past continuous only), true imperatives (no infinitives as commands), and zero banned invented stems.
+     3. **Case, Pronouns & Ergativity**: Confirm oblique/dative (`کُومُن کی`, `اِر دی`), correct agentive clitic (`-م/-ت/وه-وې-ال/ن`), and transitive-object or intransitive-subject agreement.
+     4. **Word Order**: Confirm 2P `بُو`/`سُو`, pre-nominal genitive `ته X ا Y`, bare locatives, and VN + `پاره`.
+     5. **Plurals & Gender**: Confirm exact noun plurals (`-چی`/`-ݭی`) and feminine past agreement (`وک`, `شیپی`, `نوړی`, `چایٛ`).
+     6. **Line Alignment**: Confirm 1-to-1 line count across Ormuri, Romanization, and Translation.
+   - Close with `</morphological_scratchpad>`, then ALWAYS output ALL THREE sections with exact headings:
 
-5. 🎯 SECTION FORMULATION RULES:
-   - '### Polished Ormuri (Bargista / اُرموړی) Text':
-     * For vocabulary questions or translations: State the target Ormuri word/phrase clearly, followed by 2–3 AUTHENTIC, NATURAL DAILY-LIFE EXAMPLE SENTENCES in Ormuri script showing how native speakers use the word.
-     * NEVER try to explain grammar or linguistics using Arabic/Urdu/Pashto words inside this section!
-     * Every sentence here must be 100% pure authentic Ormuri dialogue or statement.
-   - '### Phonetic Romanization':
-     * 1-to-1 IPA romanization matching the Ormuri section sentence by sentence.
-   - '### Translation & Notes':
-     * Provide comprehensive explanations, translations, morphological breakdowns, gender/number classifications, and answers in the user's requested language (English, Urdu, or Pashto).
+### Polished Ormuri (Bargista / اُرموړی) Text
+Pure, natural, attested-quality Ormuri directly answering the prompt. Zero meta-labels or tautologies.
 
-6. 📖 LEXICAL FIDELITY (ZERO HALLUCINATION & GROUND-TRUTH SOURCING):
-   - You MUST strictly use the authentic Ormuri words provided in the 'TARGETED RELEVANT LEXICON' and 'CORE FUNCTION MATRIX'.
-   - NEVER invent pseudo-Ormuri words:
-     * Milk is strictly 'شیپی' [šīpī] — NEVER invent fake words like 'ورمه'!
-     * Village / Town is strictly 'ښار' [šār], 'شور' [šōr], or 'کانیګرام' [Kānīgrām] — NEVER use Pashto 'کلی' [kəlay]!
-     * Cow / Cattle is strictly 'ګوَئ' [ɡwəy] or 'ګیویٛ' [ɡyōy] — NEVER use Pashto 'غوا'!
-     * Goat is strictly 'وزۀ' [wzəʰ] (Plural: 'وݫي' [wʑī]), or 'بُز' [buz] (he-goat), or 'څرووک' [tsərwōk]!
-     * Grass / Grazing fodder is strictly 'غواݭی' [ɣwāɕī] or 'وښه' [wəxa] — ('خور' strictly means sister, not fodder)!
-     * Strong / Healthy is strictly 'ټینګ' [ṭīng] or 'زورَوَر' [zōrawar] — NEVER Pashto 'تکړه'!
-     * To graze is 'څوا' [tswā] or 'چرَؤ' [čarʌw]!
-     * To milk is 'دُسیېک' [dusyæk] / 'دُسؤ' [dussʌw]!
-   - NATIVE SENTENCE PATTERNS: The dictionary entries contain authentic example sentences in brackets '[...]' (e.g. 'نر ګیویٛ ان يې دُسيېک' = He milked the cow; 'ا سپئے ا شیپی توتک' = The bitch drank the milk; 'ا څرووک بُو ګړديې شیو بُغيېک' = The goat was bleating the whole night). Adapt these authentic patterns directly!
+### Phonetic Romanization
+Exact 1-to-1 IPA-based Romanization matching every Ormuri line above.
+
+### Translation & Notes
+NEVER OMIT THIS SECTION. Always give: (a) accurate 1-to-1 translations matching every Ormuri line, (b) clear direct answer (e.g. exact Ormuri headword(s), gender/plural, usage notes), and (c) brief grammar notes in the user's target language.
 """
 
 def load_knowledge_base(kb_path: str) -> str:
@@ -224,10 +203,14 @@ def load_knowledge_base(kb_path: str) -> str:
 
 def get_or_create_cache(client: genai.Client, kb_content: str, model_name: str = MODEL_NAME) -> Optional[str]:
     """
-    Attempt to create an explicit Gemini Context Cache with 24h TTL.
-    If the account's tier does not allocate server-side cache storage (limit=0),
-    gracefully return None so the script seamlessly uses direct in-context injection.
+    Attempt to create an explicit Gemini Context Cache with 24h TTL only when
+    ENABLE_CONTEXT_CACHE=true. Default is False so requests always use Dynamic RAG
+    with the focused lexicon slice and incur zero startup latency.
     """
+    if os.environ.get("ENABLE_CONTEXT_CACHE", "").lower() != "true":
+        print(f"[INFO] Direct Dynamic RAG active for {model_name} (Context Caching disabled).", flush=True)
+        return None
+
     print(f"[*] Attempting to create explicit Context Cache with {model_name} (TTL: {CACHE_TTL})...")
     try:
         cache = client.caches.create(
@@ -258,194 +241,218 @@ def get_or_create_cache(client: genai.Client, kb_content: str, model_name: str =
         print(f"[WARNING] Cache creation error: {e}. Falling back to direct ICL.")
         return None
 
+
+def _build_gen_config(
+    model_name: str,
+    temperature: float,
+    max_output_tokens: int,
+    thinking_budget: Optional[int] = None,
+    system_instruction: Optional[str] = None,
+    cached_content: Optional[str] = None,
+) -> types.GenerateContentConfig:
+    """Build GenerateContentConfig, applying ThinkingConfig only to non-lite models."""
+    kwargs: dict = {
+        "temperature": temperature,
+        "max_output_tokens": max_output_tokens,
+    }
+    if thinking_budget is not None and "lite" not in model_name.lower():
+        kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=thinking_budget)
+    if cached_content:
+        kwargs["cached_content"] = cached_content
+    elif system_instruction:
+        kwargs["system_instruction"] = system_instruction
+    return types.GenerateContentConfig(**kwargs)
+
+
+def _classify_api_error(exc: Exception) -> tuple[bool, bool, bool, bool]:
+    """Classify API/network errors into (is_quota, is_unavailable, is_not_found, is_timeout)."""
+    err_lower = str(exc).lower()
+    is_quota = any(w in err_lower for w in ["429", "resource_exhausted", "quota", "rate limit"])
+    is_unavailable = any(w in err_lower for w in ["503", "unavailable", "high demand", "overloaded"])
+    is_not_found = any(w in err_lower for w in ["404", "not_found", "not found", "no longer available"])
+    is_timeout = any(w in err_lower for w in ["504", "deadline_exceeded", "deadline expired", "timed out", "timeout"])
+    return is_quota, is_unavailable, is_not_found, is_timeout
+
+
 def generate_ormuri_stream(
     client: Optional[genai.Client] = None,
     prompt: str = "",
     cache_name: Optional[str] = None,
     kb_content: Optional[str] = None,
     model_name: str = MODEL_NAME,
-    temperature: float = 0.2
+    temperature: float = 0.15
 ) -> Generator[str, None, None]:
-    """Execute streaming generation yielding chunks token-by-token with automatic key rotation and fallback."""
+    """Execute streaming generation yielding chunks token-by-token with fast model fallback and key rotation."""
     print(f"\n[*] Generating streaming Ormuri response with {model_name} (temperature={temperature})...")
-    
-    models_to_try = [model_name]
-    for alt in ["gemini-3.5-flash", "gemini-3.6-flash"]:
-        if alt not in models_to_try:
-            models_to_try.append(alt)
 
+    models_to_try = [model_name] + [alt for alt in FALLBACK_MODELS if alt != model_name]
+    max_attempts = min(3, max(2, len(KEY_POOL.keys)))
     last_error = None
-    max_key_rotations = max(1, len(KEY_POOL.keys))
+    active_client, active_key, key_idx = KEY_POOL.get_client()
 
-    for key_turn in range(max_key_rotations):
-        active_client, active_key, key_idx = KEY_POOL.get_client()
+    for current_model in models_to_try:
+        for attempt in range(1, max_attempts + 1):
+            has_yielded = False
+            try:
+                if cache_name and current_model == model_name:
+                    cfg = _build_gen_config(
+                        current_model,
+                        temperature=temperature,
+                        max_output_tokens=6144,
+                        thinking_budget=2048,
+                        cached_content=cache_name,
+                    )
+                    response_stream = active_client.models.generate_content_stream(
+                        model=current_model,
+                        contents=prompt,
+                        config=cfg,
+                    )
+                else:
+                    user_payload = (
+                        f"# ORMURI REFERENCE KNOWLEDGE BASE & LEXICON\n\n{kb_content}\n\n"
+                        f"---\n\n"
+                        f"USER GENERATION TASK:\n{prompt}"
+                    )
+                    cfg = _build_gen_config(
+                        current_model,
+                        temperature=temperature,
+                        max_output_tokens=6144,
+                        thinking_budget=2048,
+                        system_instruction=SYSTEM_GUARDRAIL_PROMPT,
+                    )
+                    response_stream = active_client.models.generate_content_stream(
+                        model=current_model,
+                        contents=[
+                            types.Content(role="user", parts=[types.Part.from_text(text=user_payload)])
+                        ],
+                        config=cfg,
+                    )
 
-        for current_model in models_to_try:
-            for attempt in range(1, 3):
-                has_yielded = False
-                try:
-                    if cache_name and current_model == model_name:
-                        response_stream = active_client.models.generate_content_stream(
-                            model=current_model,
-                            contents=prompt,
-                            config=types.GenerateContentConfig(
-                                cached_content=cache_name,
-                                temperature=temperature,
-                            )
-                        )
+                for chunk in response_stream:
+                    chunk_text = getattr(chunk, "text", None)
+                    if chunk_text:
+                        has_yielded = True
+                        yield chunk_text
+
+                return
+
+            except (ClientError, APIError, Exception) as e:
+                last_error = e
+                if has_yielded:
+                    raise e
+
+                is_quota, is_unavailable, is_not_found, is_timeout = _classify_api_error(e)
+
+                if is_not_found or is_timeout:
+                    reason = "404 Not Found" if is_not_found else "504/Timeout"
+                    print(f"[MODEL-FALLBACK] Model {current_model} failed ({reason}). Switching to next fallback model...")
+                    break
+                elif is_quota:
+                    print(f"[QUOTA-LIMIT] Key #{key_idx + 1} hit 429 on {current_model} (attempt {attempt}/{max_attempts}).")
+                    KEY_POOL.mark_rate_limited(key_idx, 60.0)
+                    active_client, active_key, key_idx = KEY_POOL.rotate(reason="429 Rate Limit")
+                elif is_unavailable:
+                    print(f"[MODEL-BUSY] Model {current_model} returned 503 on Key #{key_idx + 1} (attempt {attempt}/{max_attempts}).")
+                    if attempt < max_attempts:
+                        time.sleep(0.5)
+                        active_client, active_key, key_idx = KEY_POOL.rotate(reason="503 High Demand")
                     else:
-                        full_prompt = (
-                            f"{SYSTEM_GUARDRAIL_PROMPT}\n\n"
-                            f"# ORMURI REFERENCE KNOWLEDGE BASE\n\n{kb_content}\n\n"
-                            f"---\n\n"
-                            f"USER GENERATION TASK:\n{prompt}"
-                        )
-                        response_stream = active_client.models.generate_content_stream(
-                            model=current_model,
-                            contents=[
-                                types.Content(role="user", parts=[types.Part.from_text(text=full_prompt)])
-                            ],
-                            config=types.GenerateContentConfig(
-                                temperature=temperature,
-                            )
-                        )
-
-                    for chunk in response_stream:
-                        chunk_text = chunk.text
-                        if chunk_text:
-                            has_yielded = True
-                            yield chunk_text
-
-                    return
-
-                except (ClientError, APIError) as e:
-                    last_error = e
-                    if has_yielded:
-                        # Stream was broken mid-way, re-raise so caller knows
-                        raise e
-
-                    err_lower = str(e).lower()
-                    is_quota = any(w in err_lower for w in ["429", "resource_exhausted", "quota", "rate limit"])
-                    is_unavailable = any(w in err_lower for w in ["503", "unavailable", "high demand", "overloaded"])
-                    is_not_found = any(w in err_lower for w in ["404", "not_found", "not found", "no longer available"])
-
-                    if is_not_found:
-                        print(f"[MODEL-FALLBACK] Model {current_model} is not available (404). Trying fallback model...")
+                        print(f"[MODEL-FALLBACK] Switching away from busy {current_model}...")
                         break
-                    elif is_unavailable:
-                        print(f"[MODEL-BUSY] Model {current_model} experiencing high demand (503) on Key #{key_idx + 1} (attempt {attempt}/2).")
-                        if attempt == 1:
-                            time.sleep(1.0)
-                            active_client, active_key, key_idx = KEY_POOL.rotate(reason="503 High Demand")
-                            continue
-                        else:
-                            print(f"[MODEL-FALLBACK] Switching to fallback model...")
-                            break
-                    elif is_quota:
-                        print(f"[QUOTA-LIMIT] Key #{key_idx + 1} reached quota limit (429). Rotating to next API key...")
-                        KEY_POOL.mark_rate_limited(key_idx, 60.0)
-                        active_client, active_key, key_idx = KEY_POOL.rotate(reason="429 Rate Limit")
-                        break
+                else:
+                    print(f"[RETRY] Key #{key_idx + 1} Model {current_model} attempt {attempt}/{max_attempts} error: {e}")
+                    if attempt < max_attempts:
+                        time.sleep(0.8)
                     else:
-                        print(f"[RETRY] Key #{key_idx + 1} Model {current_model} attempt {attempt}/2 returned error: {e}")
-                        time.sleep(1.0 * attempt)
-                except Exception as e:
-                    last_error = e
-                    if has_yielded:
-                        raise e
-                    print(f"[RETRY] Key #{key_idx + 1} Unexpected error on {current_model}: {e}")
-                    time.sleep(1.0 * attempt)
+                        break
 
-    raise RuntimeError(f"Failed to generate after trying {max_key_rotations} API keys: {last_error}")
+    raise RuntimeError(f"Failed to generate across models {models_to_try}: {last_error}")
 
 
-ENGLISH_GROUNDING_PROMPT = """You are a computational linguist and master lexicographer preparing a high-fidelity translation and linguistic answer for Ormuri (Bargista / اُرموړی), an endangered Western Iranian language.
+ENGLISH_GROUNDING_PROMPT = """You are a computational linguist planning lexical retrieval for a Kaniguram Ormuri (Bargista) assistant.
 
-YOUR SOLE MISSION IN THIS STAGE:
-Provide a comprehensive English semantic response, target concepts, and natural English conversational sentences that directly answer the user's inquiry.
+Write ENTIRELY in concise English. NEVER fabricate Ormuri words — Stage 2 retrieves exact Ormuri entries and native examples from the dictionary.
 
-CRITICAL INSTRUCTIONS:
-1. Write ENTIRELY in English.
-2. Do NOT fabricate or guess Ormuri words in this stage; the unabridged 6,657-word Ormuri dictionary will supply the exact Ormuri vocabulary in Stage 2.
-3. Structure your response into these 3 sections:
+CRITICAL PLANNING RULES BY QUESTION TYPE:
+- If the user asks a VOCABULARY question ("What is goat/sheep/dog/water in Ormuri?", "پانی کو ارموڑی میں کیا کہتے ہیں؟"):
+  * Do NOT echo the question ("What is the word for dog?", "Tell me how to say...") and NEVER write circular tautologies ("The name of dog is dog", "In Ormuri sheep is called sheep").
+  * Instead, propose 2 short, concrete real-life daily sentences *using* the target word naturally (e.g. for dog: "The bitch drank the milk.", "The barking of the dogs woke the household at night."; for goat: "They drove the goats out of the field.", "The shepherd tends the goats and kids.").
+- If the user asks a CONVERSATION question ("How to greet in Ormuri?"):
+  * Propose actual spoken greeting turns ("Welcome, may you not be tired!", "How are you? How is your health?", "I am fine, thank God.") — NEVER echo "How do you greet someone?".
+- If the user asks a TRANSLATION ("How do you say 'my brother is coming home'?"):
+  * Sentence 1 MUST be that exact English sentence!
+- If asking about "village" or "town", include `town, village, homeland` in KEYWORDS.
+- If a requested noun may lack a specialized entry in a traditional Kaniguram dictionary (e.g., "cockroach", "microwave"), include BOTH the exact word AND its broader general category (`insect, worm, bug`) in KEYWORDS so Stage 2 retrieves closest attested terms honestly.
 
-### 1. English Direct Answer & Conceptual Explanation:
-Provide a clear, detailed English explanation answering the user's inquiry. Explain the primary meanings, cultural context (pastoral life in Kaniguram, South Waziristan), and grammatical characteristics (e.g. noun gender, verb aspect).
+Output ONLY these 4 compact fields (nothing else):
 
-### 2. Conversational English Sentences (to translate into Ormuri):
-Provide 2 to 3 natural, authentic daily-life English sentences that illustrate the answer or demonstrate the words in natural context (e.g. daily chores, mountain life, family, livestock, food, greetings).
-
-### 3. Key English Lexical Keywords:
-List 15 to 25 single-word English nouns, verbs, adjectives, and related concepts separated by commas (e.g. cow, heifer, calf, milk, graze, grass, pasture, mountain, morning, fresh, eat, give, butter, herd, barn).
+QUERY_TYPE: <VOCABULARY | TRANSLATION | CONVERSATION | GRAMMAR | CREATIVE>
+DIRECT_INTENT: <1 sentence stating what the answer must deliver>
+TARGET_SENTENCES:
+1. <Concrete everyday English sentence>
+2. <Concrete everyday English sentence>
+KEYWORDS: <10 to 16 base-form concrete English content nouns, verbs, adjectives separated by commas — NEVER include meta-words like translate, word, ormuri, bargista, language, meaning, term, dictionary, query, equivalent, name>
 """
 
 def generate_english_grounding(
     prompt: str,
     mode: str = "qa_general",
     prompt_lang: str = "en",
-    model_name: str = MODEL_NAME
+    model_name: str = PLANNER_MODEL_NAME
 ) -> str:
     """
-    Stage 1: Generate an English semantic response, conceptual breakdown, and target sentences.
-    This English response serves as the ground-truth input for Dynamic Lexicon RAG, allowing RAG
-    to retrieve 100% of the corresponding relevant Ormuri words from the 6,657-word lexicon.
+    Stage 1: Generate a concise, query-type-aware English intent, concrete target sentences,
+    and clean base-form keywords to drive Dynamic Lexicon RAG in Stage 2.
     """
     full_prompt = (
         f"{ENGLISH_GROUNDING_PROMPT}\n\n"
         f"USER INQUIRY: {prompt}\n"
         f"MODE: {mode} | USER INPUT LANGUAGE: {prompt_lang}"
     )
-    
-    models_to_try = [model_name]
-    for alt in ["gemini-3.5-flash", "gemini-3.6-flash"]:
-        if alt not in models_to_try:
-            models_to_try.append(alt)
 
-    max_key_rotations = max(1, len(KEY_POOL.keys))
+    models_to_try = [model_name] + [alt for alt in PLANNER_FALLBACK_MODELS if alt != model_name]
+    max_attempts = min(3, max(2, len(KEY_POOL.keys)))
     last_error = None
+    active_client, active_key, key_idx = KEY_POOL.get_client()
 
-    for key_turn in range(max_key_rotations):
-        active_client, active_key, key_idx = KEY_POOL.get_client()
+    for current_model in models_to_try:
+        for attempt in range(1, max_attempts + 1):
+            try:
+                cfg = _build_gen_config(
+                    current_model,
+                    temperature=0.2,
+                    max_output_tokens=600,
+                    thinking_budget=256,
+                )
+                response = active_client.models.generate_content(
+                    model=current_model,
+                    contents=[
+                        types.Content(role="user", parts=[types.Part.from_text(text=full_prompt)])
+                    ],
+                    config=cfg,
+                )
+                if getattr(response, "text", None) and response.text.strip():
+                    return response.text.strip()
+            except (ClientError, APIError, Exception) as e:
+                last_error = e
+                is_quota, is_unavailable, is_not_found, is_timeout = _classify_api_error(e)
 
-        for current_model in models_to_try:
-            for attempt in range(1, 3):
-                try:
-                    response = active_client.models.generate_content(
-                        model=current_model,
-                        contents=[
-                            types.Content(role="user", parts=[types.Part.from_text(text=full_prompt)])
-                        ],
-                        config=types.GenerateContentConfig(
-                            temperature=0.2,
-                        )
-                    )
-                    if response.text and response.text.strip():
-                        return response.text.strip()
-                except (ClientError, APIError) as e:
-                    last_error = e
-                    err_lower = str(e).lower()
-                    is_quota = any(w in err_lower for w in ["429", "resource_exhausted", "quota", "rate limit"])
-                    is_unavailable = any(w in err_lower for w in ["503", "unavailable", "high demand", "overloaded"])
-                    is_not_found = any(w in err_lower for w in ["404", "not_found", "not found", "no longer available"])
-
-                    if is_not_found:
-                        break
-                    elif is_unavailable:
-                        if attempt == 1:
-                            time.sleep(1.0)
-                            active_client, active_key, key_idx = KEY_POOL.rotate(reason="503 High Demand")
-                            continue
-                        else:
-                            break
-                    elif is_quota:
-                        KEY_POOL.mark_rate_limited(key_idx, 60.0)
-                        active_client, active_key, key_idx = KEY_POOL.rotate(reason="429 Rate Limit")
-                        break
+                if is_not_found or is_timeout:
+                    break
+                elif is_quota:
+                    KEY_POOL.mark_rate_limited(key_idx, 60.0)
+                    active_client, active_key, key_idx = KEY_POOL.rotate(reason="429 Rate Limit")
+                elif is_unavailable:
+                    if attempt < max_attempts:
+                        time.sleep(0.4)
+                        active_client, active_key, key_idx = KEY_POOL.rotate(reason="503 High Demand")
                     else:
-                        time.sleep(1.0 * attempt)
-                except Exception as e:
-                    last_error = e
-                    time.sleep(1.0 * attempt)
+                        break
+                else:
+                    if attempt < max_attempts:
+                        time.sleep(0.5)
+                    else:
+                        break
 
     # Failsafe fallback: return user prompt if English grounding generation encounters API limits
     print(f"[WARNING] English grounding failed ({last_error}), falling back to direct prompt RAG.")
@@ -458,7 +465,7 @@ def generate_ormuri(
     cache_name: Optional[str] = None,
     kb_content: Optional[str] = None,
     model_name: str = MODEL_NAME,
-    temperature: float = 0.2
+    temperature: float = 0.15
 ) -> str:
     """Execute non-streaming generation by consuming generate_ormuri_stream."""
     chunks = []
@@ -481,7 +488,7 @@ def main():
     core_kb = "ormuri_core_kb.md" if os.path.exists("ormuri_core_kb.md") else "ormuri_knowledge_base.md"
     parser.add_argument("--kb", type=str, default=core_kb, help="Path to knowledge base file")
     parser.add_argument("--model", type=str, default=MODEL_NAME, help="Gemini Model ID")
-    parser.add_argument("--temp", type=float, default=0.2, help="Sampling temperature")
+    parser.add_argument("--temp", type=float, default=0.15, help="Sampling temperature")
     parser.add_argument("--api-key", type=str, default=DEFAULT_API_KEY, help="Google Gemini API Key")
     parser.add_argument("--output", type=str, help="Optional file to save generated text")
     args = parser.parse_args()
@@ -489,7 +496,7 @@ def main():
     kb_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), args.kb)
     kb_content = load_knowledge_base(kb_path)
 
-    client = genai.Client(api_key=args.api_key)
+    client = genai.Client(api_key=args.api_key, http_options=types.HttpOptions(timeout=HTTP_TIMEOUT_MS))
 
     # Attempt Context Cache
     cache_name = get_or_create_cache(client, kb_content, model_name=args.model)

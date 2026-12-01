@@ -3,14 +3,14 @@
  * Enables Progressive Web App (PWA) offline capability, fast startup, and app caching.
  */
 
-const CACHE_NAME = 'ormuri-ai-pwa-v2.0';
+const CACHE_NAME = 'ormuri-ai-pwa-v2.1';
 
 // Core assets to pre-cache on install
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/style.css?v=5.2',
-  '/app.js?v=5.2',
+  '/app.js?v=5.3',
   '/corpus_data.js?v=4.0',
   '/manifest.json',
   '/favicon.svg',
