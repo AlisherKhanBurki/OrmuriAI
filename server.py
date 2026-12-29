@@ -1,7 +1,7 @@
 """
 Ormuri AI web server: static frontend + JSON API. Standard library only.
 
-  POST /api/ask         {prompt, mode, language, history[]}  → server-sent events: stage…, then result or error
+  POST /api/ask         {prompt, language, history[], mode?}  → server-sent events: stage…, then result or error
   POST /api/generate    same body, one JSON answer
   POST /api/check       {text}           rule check of an Ormuri sentence
   POST /api/build       {frame}          one clause built by the grammar rules
@@ -44,9 +44,9 @@ def ask(body, progress=lambda *a, **k: None):
         raise BadRequest("Please type a question or a sentence first.")
     if len(prompt) > MAX_PROMPT:
         raise BadRequest(f"Please keep it under {MAX_PROMPT:,} characters.")
-    history = [h[:300] for h in body.get("history") or [] if isinstance(h, str)]
+    history = [h[:700] for h in body.get("history") or [] if isinstance(h, str)]
     started = time.time()
-    result = TUTOR.answer(prompt.strip(), body.get("mode") or "ask", body.get("language") or "auto", history, progress)
+    result = TUTOR.answer(prompt.strip(), body.get("mode") or "auto", body.get("language") or "auto", history, (body.get("shown") or [])[-400:] if isinstance(body.get("shown"), list) else [], progress)
     result["seconds"] = round(time.time() - started, 1)
     return result
 

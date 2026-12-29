@@ -88,10 +88,6 @@ main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 2rem 1.
 .composer textarea { display: block; width: 100%; min-height: 76px; max-height: 40vh; padding: 1rem 1.1rem .5rem; border: 0; outline: 0; background: none; resize: none; font-size: 1.1rem; font-family: var(--ui); }
 .composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .5rem .6rem .6rem; }
 .composer-bar .send { margin-inline-start: auto; }
-.modes { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .75rem; }
-.modes button { border: 0; background: none; border-radius: 8px; min-height: 40px; padding: 0 .8rem; color: var(--muted); font-weight: 500; }
-.modes button:hover { background: var(--sunk); }
-.modes button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .6rem; }
 .examples button { text-align: start; border: 1px solid var(--line); border-radius: 8px; background: none; padding: .7rem .9rem; min-height: 48px; }
 .examples button:hover { background: var(--surface); border-color: var(--accent); }
@@ -114,6 +110,16 @@ main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 2rem 1.
 .facts { display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .9rem; color: var(--muted); }
 .line { padding: 1rem 1.25rem 1.1rem; }
 .line + .line { border-top: 1px solid var(--line); }
+.words { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 1.5rem; padding: .5rem 1.25rem; }
+.words li { border-bottom: 1px solid var(--line); min-width: 0; }
+.words a { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 1rem; padding: .35rem 0; color: inherit; text-decoration: none; }
+[dir="rtl"] .words a { flex-direction: row; }
+.words a:hover .or { color: var(--accent); }
+.words a > .or { font-size: 1.45rem; font-weight: 600; line-height: 1.8; }
+.word-info { display: grid; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+.word-info .ipa { text-align: start; }
+.word-ex { padding-bottom: .5rem; }
+.word-ex .or { font-size: 1.15rem; }
 .speaker { font-size: .875rem; font-weight: 600; color: var(--accent); }
 .sentence { direction: rtl; text-align: right; font: 500 1.65rem/2.1 var(--or); }
 .sentence button { border: 0; background: none; padding: 0 .12em; font: inherit; border-radius: 6px; }
@@ -199,8 +205,6 @@ mark { background: var(--warn-soft); color: inherit; }
   .tabs svg { display: block; }
   main { padding: 1.25rem .9rem 2rem; }
   h1 { font-size: 1.35rem; }
-  .modes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -.9rem; padding-inline: .9rem; }
-  .modes button { flex: none; }
   .search-row { grid-template-columns: 1fr auto; }
   .search-row .select { grid-column: 1 / -1; width: 100%; }
   .sentence { font-size: 1.5rem; }
@@ -211,4 +215,4 @@ mark { background: var(--warn-soft); color: inherit; }
   body.typing main { padding-bottom: 270px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-@media print { .top, .foot, .composer, .modes, .answer-foot { display: none; } }
+@media print { .top, .foot, .composer, .answer-foot { display: none; } }

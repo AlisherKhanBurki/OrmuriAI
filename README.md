@@ -24,7 +24,7 @@ Pronunciation and word meanings always come from the dictionary. Each line shows
 
 ## Sections of the app
 
-- **Ask**: questions, translation, lessons, conversations and stories in English, Urdu or Pashto
+- **Ask**: one box for everything: questions, translation, lessons, conversations, stories and corrections, in English, Urdu or Pashto
 - **Dictionary**: 6,968 entries with gender, plural, examples and usage in the texts
 - **Grammar**: sentence builder and tables for 50 verbs; forms not found in the texts are marked as predicted
 - **Check**: rule check of an Ormuri sentence, without AI
@@ -82,7 +82,7 @@ Open your browser at:
 
 ```bash
 python -m ormuri "What is the word for water?"
-python -m ormuri "I ate bread." translate
+python -m ormuri "Translate: I ate bread."
 
 pip install pytest
 python -m pytest -q

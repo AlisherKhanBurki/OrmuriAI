@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ormuri import grammar  # noqa: E402
 from ormuri.pipeline import CORE, Tutor, reply_language, unexpressed  # noqa: E402
-from ormuri.text import keys  # noqa: E402
+from ormuri.text import fold, keys  # noqa: E402
 
 T = Tutor()
 K, C = T.k, T.checker
@@ -113,5 +113,57 @@ def test_unsupported_gender_claims_are_dropped():
     assert T._note_ok("If the object were masculine, the form would be «خولَّک».")
 
 
+def test_request_kind_comes_from_the_plan(monkeypatch):
+    from ormuri import llm
+    text = "نوړی م خوالک"
+    plan = {"kind": "meaning", "ormuri_text": text, "intent": "translation", "reply_language": "en", "sentences": []}
+    reply = {"answer": "It means:", "headword_ids": [], "notes": [], "lines": [{"ormuri": text, "translation": "I ate bread."}]}
+    answers = iter([(plan, "m"), (reply, "m")])
+    monkeypatch.setattr(llm, "ask_json", lambda *a, **k: next(answers))
+    r = T.answer("What does نوړی م خوالک mean?")
+    assert r["mode"] == "meaning" and r["lines"][0]["status"] == "yours"
+
+
 def test_core_words_are_sourced():
     assert not [w for w in CORE.values() if not K.attested(w) or K.count.get(keys(w)[0], 0) < 2]
+
+
+def test_word_lists():
+    spec = {"count": 4, "words": [{"en": w} for w in ("water", "bread", "eat", "computer", "dog", "hand")], "class": "any", "gender": "any", "starts_with": ""}
+    rows, _ = T.word_list(spec)
+    assert [e if isinstance(e, str) else e["hw"] for e, _ in rows] == ["وک", "نوړی", "eat", "سپک"]  # no entry is skipped, not invented
+    rows, _ = T.word_list({**spec, "count": 12, "words": [], "starts_with": "څ"})
+    assert len(rows) == 12 and all(fold(e["hw"]).startswith("څ") for e, _ in rows)
+    rows, _ = T.word_list({**spec, "count": 8, "words": [], "class": "noun", "gender": "f"})
+    assert len(rows) == 8 and all(K.gender(e["hw"]) == "f" for e, _ in rows)
+    first, _ = T.word_list({"count": 10})
+    ids = [e["id"] for e, _ in first if not isinstance(e, str)]
+    more, _ = T.word_list({"count": 10, "more": True}, ids)
+    assert len(first) == len(more) == 10 and not set(ids) & {e["id"] for e, _ in more if not isinstance(e, str)}
+
+
+def test_errors_seen_in_live_answers():
+    assert "verb-last" in rules("ماخ بُو ځُونيېن ا نوړی", strict=True) and not rules("ماخ بُو نوړی ځُونيېن", strict=True)
+    line = {"answer": "", "notes": [], "lines": [{"ormuri": "از نر کی بُو څېک", "translation": "I am going home."}]}
+    assert T._review(line, [], "en")[0]["errors"][0]["rule"] == "tense"
+    line["lines"][0]["translation"] = "I was going home."
+    assert not T._review(line, [], "en")[0]["errors"]
+    real = next(x for x in K.examples if x["en"] and len(x["keys"]) > 3)
+    reply = {"answer": "", "headword_ids": [], "notes": [], "lines": [{"ormuri": real["or"], "translation": "Something else."}]}
+    out = T._present(reply, [], [], "x", "lesson", "en", {}, "m", None)
+    assert out["lines"][0]["status"] == "source" and out["lines"][0]["translation"] == real["en"]
+
+
+def test_strict_checker_accepts_real_sentences():
+    wrong = [x["or"] for x in K.examples if not C.check(x["or"], strict=True)["ok"]]
+    assert len(wrong) / len(K.examples) < 0.02, wrong
+
+
+def test_dropped_lines_are_replaced_or_admitted():
+    bad = {"ormuri": "از ځُونېم سۀ جاز", "translation": "I see an airplane."}
+    good = [{"ormuri": x, "translation": x} for x in ("نوړی م خوالک", "از بُو وک ترِم", "او بُو نر کی زا")]
+    reply = {"answer": "", "headword_ids": [], "notes": [], "lines": [*good, bad, bad]}
+    built = [{"ormuri": "آ بُو چایٛ تری", "en": "She drinks tea."}]
+    out = T._present(reply, T._review(reply, [], "en"), built, "x", "lesson", "en", {}, "m", None)
+    assert [x["translation"] for x in out["lines"]][-1] == "She drinks tea." and len(out["lines"]) == 4
+    assert out["notes"][-1].startswith("1 more")

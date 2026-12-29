@@ -86,10 +86,18 @@ class Checker:
         for i in range(len(w) - 2):
             if w[i] == nar == w[i + 2] and w[i + 1] != nar and w[i + 1] not in _CLITICS and w[i + 3: i + 4] != [nar]:
                 soft("place", "نر", "'In' (نر) follows its noun once; it is not put on both sides.", self._show(w[i + 1]) + " نر")
+        if len(w) > 2 and w[0] in _SUBJECT and w[-1] not in self.present and w[-1] not in self.infinitives and self._bare_noun(w[-1]) \
+                and any(x in self.present or x in self.infinitives for x in w[1:-1]):
+            soft("verb-last", w[-1], "The verb comes last; its object stands before it.", "")
         have = {F(x or "") for x in grammar.VERBS["have"]["present"]}
         plain = {x for x in self.present if x not in self._copula() and x not in have and x not in self.imperatives and x not in self.infinitives}
         if w and w[-1] in plain and not set(w) & (_TAM | {F("که"), F("مک"), F("چيو"), F("تا")}):
             soft("present-marker", w[-1], "A statement about the present needs بُو after the first phrase (سُو for the future).", "بُو … " + self._show(w[-1]))
+
+    def ongoing_past(self, text):
+        """بُو + infinitive with a pronoun subject, which means 'was …ing'."""
+        w = keys(text)
+        return len(w) > 2 and w[0] in _SUBJECT and F("بُو") in w and w[-1] in self.infinitives and w[-1] not in self.present
 
     @staticmethod
     def _split(w):

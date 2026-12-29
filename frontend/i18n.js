@@ -10,21 +10,18 @@ const TEXT = {
 
   askTitle: ["Learn Ormuri, one checked sentence at a time", "ارموڑی سیکھیں، ہر جملہ جانچ کے ساتھ", "ارمړي زده کړئ، هره جمله کتل شوې"],
   askLead: ["Ask in English, Urdu or Pashto. Words come from the dictionary, and each sentence is checked against the grammar.", "انگریزی، اردو یا پشتو میں پوچھیں۔ الفاظ لغت سے آتے ہیں اور ہر جملہ قواعد کے مطابق جانچا جاتا ہے۔", "په انګلیسي، اردو یا پښتو وپوښتئ. کلمې له قاموسه راځي او هره جمله د ګرامر له مخې کتل کېږي."],
-  m_ask: ["Question", "سوال", "پوښتنه"], m_translate: ["Translate", "ترجمہ", "ژباړه"], m_lesson: ["Lesson", "سبق", "لوست"], m_dialogue: ["Conversation", "گفتگو", "خبرې اترې"], m_story: ["Story", "کہانی", "کیسه"],
-  p_ask: ["What would you like to know about Ormuri?", "ارموڑی کے بارے میں کیا جاننا چاہتے ہیں؟", "د ارمړي په اړه څه پوهېدل غواړئ؟"],
-  p_translate: ["Type sentences to translate into Ormuri", "وہ جملے لکھیں جن کا ارموڑی ترجمہ چاہیے", "هغه جملې ولیکئ چې ارمړي ته یې ژباړئ"],
-  p_lesson: ["What should the lesson be about?", "سبق کس موضوع پر ہو؟", "لوست د څه په اړه وي؟"],
-  p_dialogue: ["Who is talking, and about what?", "کون بات کر رہا ہے اور کس بارے میں؟", "څوک او د څه په اړه خبرې کوي؟"],
-  p_story: ["What should the story be about?", "کہانی کس بارے میں ہو؟", "کیسه د څه په اړه وي؟"],
+  askPh: ["Ask a question, paste text to translate, or ask for a lesson, conversation or story", "سوال پوچھیں، ترجمے کے لیے متن لکھیں، یا سبق، گفتگو یا کہانی مانگیں", "پوښتنه وکړئ، د ژباړې متن ولیکئ، یا لوست، خبرې اترې یا کیسه وغواړئ"],
   send: ["Ask", "پوچھیں", "وپوښتئ"], stop: ["Stop", "روکیں", "ودروئ"], keyboard: ["Ormuri keyboard", "ارموڑی کی بورڈ", "ارمړي کیبورډ"],
   tryThese: ["Try one of these", "ان میں سے کوئی آزمائیں", "له دې یوه وازمویئ"], recent: ["Recent questions", "حالیہ سوالات", "وروستۍ پوښتنې"], clear: ["Clear", "صاف کریں", "پاکول"],
   s_understand: ["Understanding your request", "آپ کا سوال سمجھا جا رہا ہے", "ستاسو پوښتنه لوستل کېږي"], s_lookup: ["Looking up words and real sentences", "الفاظ اور اصل جملے تلاش ہو رہے ہیں", "کلمې او اصلي جملې لټول کېږي"],
   s_write: ["Writing the answer", "جواب لکھا جا رہا ہے", "ځواب لیکل کېږي"], s_check: ["Checking every word and ending", "ہر لفظ اور صیغے کی جانچ", "هره کلمه او پای کتل کېږي"], s_repair: ["Correcting what the check found", "غلطیوں کی درستی", "تېروتنې سمول کېږي"],
   st_source: ["Sentence from the dictionary", "لغت کا اصل جملہ", "د قاموس اصلي جمله"], st_rule: ["Built by the grammar rules", "قواعد سے بنایا گیا", "د ګرامر په قاعدو جوړه"],
+  st_yours: ["Your text", "آپ کا متن", "ستاسو متن"],
   st_checked: ["Written by AI, passed the word and grammar checks", "اے آئی نے لکھا، الفاظ و قواعد کی جانچ میں درست", "AI لیکلې، د کلمو او ګرامر له کتنې تېره"], st_flagged: ["Not certain: ask a speaker", "یقینی نہیں: کسی اہلِ زبان سے پوچھیں", "ډاډه نه ده: له ویونکي وپوښتئ"],
   notes: ["Good to know", "جاننے کی بات", "د پوهېدو وړ"], copy: ["Copy", "نقل کریں", "کاپي"], share: ["Share", "شیئر کریں", "شریکول"], copied: ["Copied", "نقل ہو گیا", "کاپي شو"],
   tapHint: ["Tap any Ormuri word to see its meaning.", "معنی دیکھنے کے لیے کسی بھی ارموڑی لفظ کو دبائیں۔", "د مانا لپاره پر هرې ارمړي کلمې کېکاږئ."],
   w_unknown: ["Not in the dictionary or the texts.", "لغت یا متون میں نہیں ملا۔", "په قاموس یا متنونو کې نشته."], w_text: ["Found in the texts, but not in the dictionary.", "متون میں ہے، لغت میں نہیں۔", "په متنونو کې شته، په قاموس کې نه."],
+  moreWords: ["Give me more words", "مجھے مزید الفاظ دیں", "نورې کلمې راکړئ"],
   verbTable: ["See all forms", "تمام صیغے دیکھیں", "ټولې بڼې وګورئ"], again: ["Try again", "دوبارہ کوشش کریں", "بیا هڅه وکړئ"],
   e_net: ["Could not reach the server. Check your connection and try again.", "سرور سے رابطہ نہیں ہو سکا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔", "له سرور سره اړیکه ونه شوه. انټرنېټ وګورئ او بیا هڅه وکړئ."],
   e_quota: ["The AI limit is used up for the moment. Try again in a minute. The dictionary, grammar and library still work.", "اے آئی کی حد فی الحال پوری ہو گئی ہے۔ ایک منٹ بعد کوشش کریں۔ لغت، قواعد اور کتب خانہ کام کر رہے ہیں۔", "د AI حد اوس پوره شوې. یوه دقیقه وروسته هڅه وکړئ. قاموس، ګرامر او کتابتون کار کوي."],
@@ -62,10 +59,8 @@ const TEXT = {
   support: ["Support the work", "تعاون کریں", "مرسته وکړئ"], supportText: ["Servers and AI access cost money every month. Contributions keep the app running.", "سرور اور اے آئی پر ہر ماہ خرچ آتا ہے۔ آپ کے تعاون سے یہ ایپ چلتی رہتی ہے۔", "سرور او AI هره میاشت لګښت لري. ستاسو مرسته دا اپ روان ساتي."],
   bank: ["Bank", "بینک", "بانک"], account: ["Account title", "اکاؤنٹ کا نام", "د حساب نوم"], copyIban: ["Copy IBAN", "IBAN نقل کریں", "IBAN کاپي کړئ"], foot: ["Dictionary of {e} entries, {v} verbs and {t} texts", "{e} اندراجات کی لغت، {v} افعال اور {t} متون", "د {e} مدخلونو قاموس، {v} کړونه او {t} متنونه"],
 };
-const EXAMPLES = {
-  ask: [["What is the word for water?", "How do I say “I am hungry”?", "How does the past tense of “eat” work?"], ["پانی کو کیا کہتے ہیں؟", "“میں گھر جا رہا ہوں” کیسے کہیں؟", "فعل “کھانا” کا ماضی کیسے بنتا ہے؟"], ["اوبو ته څه وايي؟", "“زه کور ته ځم” څنګه وویل شي؟", "د “خوړل” تېر وخت څنګه جوړېږي؟"]],
-  translate: [["I ate bread. We will go to the village tomorrow.", "Where is your brother?"], ["میں نے روٹی کھائی۔ ہم کل گاؤں جائیں گے۔", "تمہارا بھائی کہاں ہے؟"], ["ما ډوډۍ وخوړه. موږ به سبا کلي ته ځو.", "ستا ورور چېرته دی؟"]],
-  lesson: [["Family members", "Greetings", "Food and drink"], ["خاندان کے افراد", "سلام دعا", "کھانا پینا"], ["د کورنۍ غړي", "روغبړ", "خواړه او څښاک"]],
-  dialogue: [["Two friends ask about each other's family", "A guest arrives at a house"], ["دو دوست ایک دوسرے کے خاندان کا حال پوچھتے ہیں", "گھر میں مہمان آتا ہے"], ["دوه ملګري د یو بل د کورنۍ پوښتنه کوي", "کور ته مېلمه راځي"]],
-  story: [["A boy and his dog go to the mountain", "A mother and her daughter at home"], ["ایک لڑکا اور اس کا کتا پہاڑ پر جاتے ہیں", "گھر میں ماں اور بیٹی"], ["یو هلک او سپی یې غره ته ځي", "مور او لور په کور کې"]],
-};
+const EXAMPLES = [
+  ["List 20 everyday Ormuri words", "What is the word for water?", "Translate: I ate bread. We will go to the village tomorrow.", "Teach me the words for family members", "Write a conversation between two friends who meet", "Tell a short story about a boy and his dog"],
+  ["ارموڑی کے 20 عام الفاظ بتائیں", "پانی کو کیا کہتے ہیں؟", "ترجمہ کریں: میں نے روٹی کھائی۔ ہم کل گاؤں جائیں گے۔", "مجھے خاندان کے افراد کے نام سکھائیں", "دو دوستوں کی ملاقات کی گفتگو لکھیں", "ایک لڑکے اور اس کے کتے کی مختصر کہانی سنائیں"],
+  ["د ارمړي 20 عامې کلمې راته ووایئ", "اوبو ته څه وايي؟", "وژباړئ: ما ډوډۍ وخوړه. موږ به سبا کلي ته ځو.", "د کورنۍ د غړو نومونه راته وښیئ", "د دوو ملګرو د لیدو خبرې اترې ولیکئ", "د یوه هلک او د هغه د سپي لنډه کیسه ووایئ"],
+];

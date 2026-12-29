@@ -123,38 +123,34 @@ document.addEventListener("click", (e) => {
 });
 
 /* ---------- Ask ---------- */
-const MODES = ["ask", "translate", "lesson", "dialogue", "story"];
-const chat = { mode: "ask", draft: "", turns: [], abort: null };
+const chat = { draft: "", turns: [], abort: null };
 
 function askPage(rest) {
   if (rest) { try { chat.draft = decodeURIComponent(rest); } catch { /* malformed link */ } history.replaceState(null, "", "#ask"); }
   main.innerHTML = `<div class="narrow stack">
     <div class="page-head" style="margin:0"><h1>${t("askTitle")}</h1><p class="muted">${t("askLead")}</p></div>
-    <div>
-      <div class="modes" role="group">${MODES.map((m) => `<button type="button" data-mode="${m}" aria-pressed="${m === chat.mode}">${t("m_" + m)}</button>`).join("")}</div>
-      <form class="panel composer" id="composer"><label class="sr" for="prompt">${t("m_" + chat.mode)}</label>
-        <textarea id="prompt" dir="auto" maxlength="2000" rows="2"></textarea>
+      <form class="panel composer" id="composer"><label class="sr" for="prompt">${t("askPh")}</label>
+        <textarea id="prompt" dir="auto" placeholder="${esc(t("askPh"))}" maxlength="2000" rows="2"></textarea>
         <div class="composer-bar">${kbButton("prompt")}<button class="btn primary send" type="submit"></button></div></form>
-    </div>
     <div id="turns" class="stack"></div><div id="starters" class="stack"></div></div>`;
   const box = $("#prompt");
   box.value = chat.draft;
-  const mode = () => { box.placeholder = t("p_" + chat.mode); main.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === chat.mode))); starters(); };
   box.oninput = () => { chat.draft = box.value; };
   box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } };
   $("#composer").onsubmit = (e) => { e.preventDefault(); chat.abort ? chat.abort.abort() : ask(box.value); };
-  main.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { chat.mode = b.dataset.mode; mode(); });
-  mode(); sendLabel(); turns();
+  sendLabel(); turns(); starters();
 }
 function sendLabel() { const b = $(".send"); if (b) b.textContent = t(chat.abort ? "stop" : "send"); }
+/* earlier versions stored [mode, text] pairs */
+const recents = () => store.get("ormuri_recent", []).map((r) => Array.isArray(r) ? r[1] : r).filter((r) => typeof r === "string");
 function starters() {
   const el = $("#starters");
   if (!el) return;
-  const recent = store.get("ormuri_recent", []);
-  const group = (title, list, extra = "") => `<section><div class="row" style="justify-content:space-between;margin-bottom:.5rem"><h2 class="small muted">${title}</h2>${extra}</div><div class="examples">${list.map(([m, p]) => `<button type="button" dir="auto" data-m="${m}">${esc(p)}</button>`).join("")}</div></section>`;
-  el.innerHTML = (chat.turns.length ? "" : group(t("tryThese"), EXAMPLES[chat.mode][LI[lang]].map((p) => [chat.mode, p]))) +
+  const recent = recents();
+  const group = (title, list, extra = "") => `<section><div class="row" style="justify-content:space-between;margin-bottom:.5rem"><h2 class="small muted">${title}</h2>${extra}</div><div class="examples">${list.map((p) => `<button type="button" dir="auto" data-ask>${esc(p)}</button>`).join("")}</div></section>`;
+  el.innerHTML = (chat.turns.length ? "" : group(t("tryThese"), EXAMPLES[LI[lang]])) +
     (recent.length ? group(t("recent"), recent.slice(0, 4), `<button type="button" class="link small" id="clear">${t("clear")}</button>`) : "");
-  el.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { if (chat.abort) return; chat.mode = b.dataset.m; ask(b.textContent); });
+  el.querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => ask(b.textContent));
   if ($("#clear")) $("#clear").onclick = () => { store.set("ormuri_recent", []); starters(); };
 }
 const STAGES = ["understand", "lookup", "write", "check"];
@@ -169,6 +165,7 @@ function turnHtml(turn, i) {
   return head + `<article class="panel answer">
     ${r.answer ? `<p class="pad answer-text" dir="auto">${prose(r.answer)}</p>` : ""}
     ${r.input_check?.errors.length ? `<div class="pad"><div class="issues bad" style="margin:0">${r.input_check.errors.map(issue).join("")}</div></div>` : ""}
+    ${r.items?.length ? `<ol class="words">${r.items.map((h) => `<li><a href="#${h.verb ? "grammar/" + h.verb : "dictionary/" + h.id}"><span class="or" lang="oru">${esc(h.word)}</span><span class="word-info"><span dir="auto">${esc(h.label)}</span><span class="ipa small">${esc(h.ipa)}</span></span></a>${h.example ? `<div class="word-ex"><p class="or" lang="oru" dir="rtl">${esc(h.example.ormuri)}</p><p class="small" dir="auto">${esc(h.example.translation)}</p></div>` : ""}</li>`).join("")}</ol>` : ""}
     ${r.headwords.length ? `<div class="heads">${r.headwords.map((h) => `<div class="head-row"><div><p>${esc(lang === "en" ? h.short : h.ur || h.short)}</p><div class="facts">${facts(h)}</div><a class="small" href="#dictionary/${h.id}">${t("dictionary")}</a></div><p class="head-word" lang="oru">${esc(h.word)}</p></div>`).join("")}</div>` : ""}
     ${r.lines.length ? `<div>${r.lines.map((l) => `<div class="line">${l.speaker ? `<p class="speaker" dir="auto">${esc(l.speaker)}</p>` : ""}${sentence(l)}
       <p class="meaning" dir="auto">${esc(l.translation)}</p><div class="line-foot"><span class="status ${l.status}">${l.status === "flagged" ? I.warn : I.check}${t("st_" + l.status)}</span></div>
@@ -176,29 +173,31 @@ function turnHtml(turn, i) {
     ${r.notes.length || r.verbs.length || r.note_issues.length ? `<div class="pad">${r.notes.length ? `<h3>${t("notes")}</h3><ul class="notes">${r.notes.map((n) => `<li dir="auto">${prose(n)}</li>`).join("")}</ul>` : ""}
       ${r.verbs.map((v) => `<p style="margin-top:.6rem"><a href="#grammar/${v}">${t("verbTable")}: ${esc(v)}</a></p>`).join("")}
       ${r.note_issues.length ? `<div class="issues">${r.note_issues.map(issue).join("")}</div>` : ""}</div>` : ""}
-    <div class="answer-foot"><span>${r.lines.length ? t("tapHint") : ""}</span><span class="row"><button type="button" class="btn ghost" data-copy="${i}">${I.copy}${t("copy")}</button>${navigator.share ? `<button type="button" class="btn ghost" data-share="${i}">${I.share}${t("share")}</button>` : ""}</span></div>
+    <div class="answer-foot"><span>${r.lines.length ? t("tapHint") : r.items?.length ? `<button type="button" class="btn" data-more>${t("moreWords")}</button>` : ""}</span><span class="row"><button type="button" class="btn ghost" data-copy="${i}">${I.copy}${t("copy")}</button>${navigator.share ? `<button type="button" class="btn ghost" data-share="${i}">${I.share}${t("share")}</button>` : ""}</span></div>
   </article>`;
 }
-const plainText = (r) => [r.prompt, "", r.answer, ...r.headwords.map((h) => `${h.word} [${h.ipa}] ${h.short}`), "", ...r.lines.flatMap((l) => [(l.speaker ? l.speaker + ": " : "") + l.ormuri, l.roman, l.translation, ""]), ...r.notes.map((n) => "- " + n)].join("\n").trim();
+const plainText = (r) => [r.prompt, "", r.answer, ...(r.items || []).flatMap((h) => [`${h.word} [${h.ipa}] ${h.label}`, ...(h.example ? [h.example.ormuri, h.example.translation, ""] : [])]), ...r.headwords.map((h) => `${h.word} [${h.ipa}] ${h.short}`), "", ...r.lines.flatMap((l) => [(l.speaker ? l.speaker + ": " : "") + l.ormuri, l.roman, l.translation, ""]), ...r.notes.map((n) => "- " + n)].join("\n").trim();
 function turns() {
   const el = $("#turns");
   if (!el) return;
   el.innerHTML = chat.turns.map((x, i) => [x, i]).reverse().map(([x, i]) => `<section class="stack" style="gap:.6rem">${turnHtml(x, i)}</section>`).join("");
+  el.querySelectorAll("[data-more]").forEach((b, n) => { b.hidden = n > 0; b.onclick = () => ask(t("moreWords")); });
   el.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => copy(plainText(chat.turns[b.dataset.copy].result)));
   el.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => navigator.share({ text: plainText(chat.turns[b.dataset.share].result) }).catch(() => {}));
-  el.querySelectorAll("[data-retry]").forEach((b) => b.onclick = () => { const x = chat.turns.splice(b.dataset.retry, 1)[0]; if (x.mode !== "check") chat.mode = x.mode; ask(x.prompt, x.mode); });
+  el.querySelectorAll("[data-retry]").forEach((b) => b.onclick = () => { const x = chat.turns.splice(b.dataset.retry, 1)[0]; ask(x.prompt, x.mode); });
 }
-async function ask(text, mode = chat.mode) {
+async function ask(text, mode = "auto") {
   text = text.trim();
   if (!text || chat.abort) return;
-  const past = chat.turns.filter((x) => x.result).slice(-2).map((x) => x.prompt);
+  const past = chat.turns.filter((x) => x.result).slice(-2).map((x) => x.prompt + (x.result.items?.length ? ` (list shown: ${x.result.items.map((h) => h.label).join(", ")})` : ""));
+  const shown = chat.turns.flatMap((x) => x.result?.items?.map((h) => h.id).filter((id) => id != null) || []);
   const turn = { prompt: text, mode, stage: "understand" };
   chat.turns.push(turn); chat.draft = ""; chat.abort = new AbortController();
-  if (mode !== "check") store.set("ormuri_recent", [[mode, text], ...store.get("ormuri_recent", []).filter((r) => r[1] !== text)].slice(0, 12));
+  if (mode !== "check") store.set("ormuri_recent", [text, ...recents().filter((r) => r !== text)].slice(0, 12));
   showKeyboard(null);
   if (location.hash.split("/")[0] !== "#ask" && location.hash) location.hash = "ask"; else askPage();
   try {
-    const res = await fetch("/api/ask", { method: "POST", signal: chat.abort.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: text, mode, language: lang, history: past }) });
+    const res = await fetch("/api/ask", { method: "POST", signal: chat.abort.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: text, mode, language: lang, history: past, shown }) });
     if (!res.ok) throw Object.assign(new Error((await res.json()).error), { code: "bad_request" });
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     for (let buf = ""; ;) {
