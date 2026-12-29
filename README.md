@@ -41,8 +41,6 @@ Pronunciation and word meanings always come from the dictionary. Each line shows
 | `frontend/` | The app: plain HTML, CSS and JavaScript |
 | `tests/` | Rules tested against real Ormuri sentences |
 
-`generate_ormuri.py`, `rag_optimizer.py`, `ormuri_validator.py`, `ormuri_core_kb.md`, `lexicon.json` and `frontend/corpus_data.js` belong to the earlier version. The app no longer uses them.
-
 ## 🚀 Getting Started
 
 ### 1. Prerequisites
