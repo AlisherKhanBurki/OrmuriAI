@@ -1,4 +1,5 @@
 """The books are served in ranges, and nothing outside data/books.json can be fetched."""
+import json
 import os
 import sys
 import threading
@@ -36,6 +37,12 @@ def test_every_section_of_every_book_opens(base):
         for i, p in enumerate(b["parts"]):
             code, h, data = get(f"{base}/books/{b['id']}/{i}", Range="bytes=0-9")
             assert code == 206 and len(data) == 10 and data.startswith(b"%PDF" if p["type"] == "pdf" else b"\xff\xd8")
+
+
+def test_every_word_of_the_day_is_found():
+    with open(os.path.join(server.BASE_DIR, "data", "daily.json"), encoding="utf-8") as f:
+        assert len(server.DAILY) == len(json.load(f)) == len(set(server.DAILY)) > 100
+    assert all(server.K.entries[i]["ur"] and server.K.entries[i]["ipa"] for i in server.DAILY)
 
 
 def test_ranges(base):

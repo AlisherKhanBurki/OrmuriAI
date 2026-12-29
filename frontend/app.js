@@ -156,17 +156,28 @@ const chat = { draft: "", turns: [], abort: null };
 function askPage(rest) {
   if (rest) { try { chat.draft = decodeURIComponent(rest); } catch { /* malformed link */ } history.replaceState(null, "", "#ask"); }
   main.innerHTML = `<div class="narrow stack">
-    <div class="page-head" style="margin:0"><h1>${t("askTitle")}</h1><p class="muted">${t("askLead")}</p></div>
+    <div class="page-head" id="askhead" style="margin:0"><h1>${t("askTitle")}</h1><p class="muted">${t("askLead")}</p></div>
       <form class="panel composer" id="composer"><label class="sr" for="prompt">${t("askPh")}</label>
         <textarea id="prompt" dir="auto" placeholder="${esc(t("askPh"))}" maxlength="2000" rows="2"></textarea>
         <div class="composer-bar">${kbButton("prompt")}<button class="btn primary send" type="submit"></button></div></form>
-    <div id="turns" class="stack"></div><div id="starters" class="stack"></div></div>`;
+    <div id="turns" class="stack"></div><div id="daily" class="hidden"></div><div id="starters" class="stack"></div></div>`;
   const box = $("#prompt");
   box.value = chat.draft;
   box.oninput = () => { chat.draft = box.value; };
   box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } };
   $("#composer").onsubmit = (e) => { e.preventDefault(); chat.abort ? chat.abort.abort() : ask(box.value); };
-  sendLabel(); turns(); starters();
+  sendLabel(); turns(); starters(); daily();
+}
+/* The same word for everyone on one day; data/daily.json holds the list. */
+async function daily() {
+  if (!$("#daily") || !info?.daily?.length || chat.turns.length) return;
+  const now = new Date(), day = Math.floor((now - now.getTimezoneOffset() * 60000) / 86400000);
+  const { entry: e } = await api("/api/dictionary?id=" + info.daily[day % info.daily.length]).catch(() => ({})), el = $("#daily");
+  if (!e || !el || chat.turns.length) return;
+  const first = (s) => (s || "").split(/[،,;]/)[0].trim(), x = e.examples[0], mean = x && (lang === "en" ? x.en : x.ur);
+  el.className = "panel daily";
+  el.innerHTML = `<h2>${t("daily")}</h2><p class="big" lang="oru">${esc(e.word)}</p><p class="mean">${esc(lang === "en" ? first(e.en) : first(e.ur))}</p><p class="ipa">${esc(e.ipa)}</p>
+    ${mean && x.or.length <= 45 && mean.length <= 70 ? `<div class="ex"><p class="or" lang="oru">${esc(x.or)}</p><p class="small" dir="auto">${esc(mean)}</p></div>` : ""}<a class="small" href="#dictionary/${e.id}">${t("dailyMore")}</a>`;
 }
 function sendLabel() { const b = $(".send"); if (b) b.textContent = t(chat.abort ? "stop" : "send"); }
 /* earlier versions stored [mode, text] pairs */
@@ -200,7 +211,7 @@ function turnHtml(turn, i) {
       <p class="meaning" dir="auto">${esc(l.translation)}</p><div class="line-foot"><span class="status ${l.status}">${l.status === "flagged" ? I.warn : I.check}${t("st_" + l.status)}</span></div>
       ${l.issues.length ? `<div class="issues">${l.issues.map(issue).join("")}</div>` : ""}</div>`).join("")}</div>` : ""}
     ${r.notes.length || r.verbs.length || r.note_issues.length ? `<div class="pad">${r.notes.length ? `<h3>${t("notes")}</h3><ul class="notes">${r.notes.map((n) => `<li dir="auto">${prose(n)}</li>`).join("")}</ul>` : ""}
-      ${r.verbs.map((v) => `<p style="margin-top:.6rem"><a href="#grammar/${v}">${t("verbTable")}: ${esc(v)}</a></p>`).join("")}
+      ${r.verbs.map((v) => `<p style="margin-top:.6rem"><a href="#grammar/${v}">${t("verbTable")}: ${esc(verbName(v))}</a></p>`).join("")}
       ${r.note_issues.length ? `<div class="issues">${r.note_issues.map(issue).join("")}</div>` : ""}</div>` : ""}
     <div class="answer-foot"><span>${r.lines.length ? t("tapHint") : r.items?.length && !r.offline ? `<button type="button" class="btn" data-more>${t("moreWords")}</button>` : ""}</span><span class="row"><button type="button" class="btn ghost" data-copy="${i}">${I.copy}${t("copy")}</button>${navigator.share ? `<button type="button" class="btn ghost" data-share="${i}">${I.share}${t("share")}</button>` : ""}</span></div>
   </article>`;
@@ -209,6 +220,9 @@ const plainText = (r) => [r.prompt, "", r.answer, ...(r.items || []).flatMap((h)
 function turns() {
   const el = $("#turns");
   if (!el) return;
+  // once a question is asked, the space belongs to the answer
+  $("#askhead").classList.toggle("sr", !!chat.turns.length);
+  if (chat.turns.length) $("#daily").classList.add("hidden");
   el.innerHTML = chat.turns.map((x, i) => [x, i]).reverse().map(([x, i]) => `<section class="stack" style="gap:.6rem">${turnHtml(x, i)}</section>`).join("");
   el.querySelectorAll("[data-more]").forEach((b, n) => { b.hidden = n > 0; b.onclick = () => ask(t("moreWords")); });
   el.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => copy(plainText(chat.turns[b.dataset.copy].result)));
@@ -218,7 +232,7 @@ function turns() {
 /* Without internet: the answer saved earlier for the same question, or the words of the question from the dictionary */
 async function offlineAnswer(text) {
   const kept = store.get("ormuri_answers", []).find((a) => a.prompt === text && a.lang === lang);
-  if (kept) return { ...kept.result, offline: t("offKept") };
+  if (kept) { await loadVerbs().catch(() => {}); return { ...kept.result, offline: t("offKept") }; }
   const words = (await Offline.load())?.lookUp(text);
   if (!words) return null;
   return { prompt: text, answer: "", headwords: [], lines: [], notes: [], verbs: [], note_issues: [], offline: t(words.length ? "offWords" : "offNone"),
@@ -250,6 +264,7 @@ async function ask(text, mode = "auto") {
         if (event === "stage") turn.stage = d.stage;
         else if (event === "error") throw Object.assign(new Error(d.error), { code: d.code });
         else {
+          if (d.verbs.length) await loadVerbs().catch(() => {});
           turn.result = d; turn.stage = null;
           store.set("ormuri_answers", [{ prompt: text, lang, result: d }, ...store.get("ormuri_answers", []).filter((a) => a.prompt !== text || a.lang !== lang)].slice(0, 30));
         }
@@ -309,10 +324,12 @@ async function entry(id) {
   try {
     const { entry: e } = await api("/api/dictionary?id=" + encodeURIComponent(id));
     if (location.hash !== "#dictionary/" + id || !$("#dd")) return;
-    const rows = [[t("sound"), `<span class="ipa">${esc(e.ipa)}</span>`], [t("kind"), esc(e.pos)], [t("urdu"), `<span dir="rtl" lang="ur">${esc(e.ur)}</span>`],
+    const en = `<bdi dir="ltr" lang="en">${esc(e.en)}</bdi>`, ur = `<bdi dir="rtl" lang="ur">${esc(e.ur)}</bdi>`, urFirst = lang !== "en" && e.ur;
+    const kind = CLASSES.includes(e.class) ? t("c_" + e.class).replace(/s$/, "") : esc(e.pos); // "Nouns" → "Noun"
+    const rows = [[t("sound"), `<span class="ipa">${esc(e.ipa)}</span>`], [t("kind"), kind], urFirst ? e.en && [t("english"), en] : e.ur && [t("urdu"), ur],
       e.class === "noun" && [t("gender"), t(e.gender || "nogender")], e.plural && [t("plural"), `<bdi class="or">${esc(e.plural)}</bdi> ${e.plural_source === "rule" ? `<span class="muted">(${t("predicted")})</span>` : ""}`],
       e.feminine && [t("fem"), `<bdi class="or">${esc(e.feminine)}</bdi>`], [t("seen"), t("times", { n: num(e.count) })]].filter(Boolean);
-    box.innerHTML = `<div class="stack"><div><h2 class="entry-word" lang="oru">${esc(e.word)}</h2><p dir="ltr" lang="en">${esc(e.en)}</p></div>
+    box.innerHTML = `<div class="stack"><div><h2 class="entry-word" lang="oru">${esc(e.word)}</h2><p class="lead">${urFirst ? ur : en}</p></div>
       <dl class="dl">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
       ${e.examples.length ? `<div><h3>${t("examples")}</h3>${e.examples.map((x) => `<div class="quote"><p class="or" lang="oru">${esc(x.or)}</p><p class="ipa small">${esc(x.ipa)}</p><p dir="auto">${esc(lang === "en" ? x.en || x.ur : x.ur || x.en)}</p></div>`).join("")}</div>` : ""}
       ${e.usage.length ? `<div><h3>${t("usage")}</h3>${e.usage.map((u) => `<div class="quote"><p class="or" lang="oru">${esc(u.or)}</p></div>`).join("")}</div>` : ""}</div>`;
@@ -323,35 +340,44 @@ async function entry(id) {
 
 /* ---------- Grammar ---------- */
 let verbData = null;
+const loadVerbs = async () => verbData ||= await api("/api/verbs");
+const verbName = (id) => { const v = verbData?.verbs.find((x) => x.id === id); return v && lang !== "en" ? v.ur || v.en : v?.en || id; };
 const PERSONS = ["1sg", "2sg", "3sg", "1pl", "2pl", "3pl"];
 const form = { subject: "1sg", gender: "m", verb: "eat", tense: "past", object: "bread", plural: false, place: "", rel: "to", time: "", negative: false };
 async function grammarPage(id) {
-  try { verbData ||= await api("/api/verbs"); } catch (e) { main.innerHTML = `<p>${errorText(e)}</p>`; return; }
+  try { await loadVerbs(); } catch (e) { main.innerHTML = `<p>${errorText(e)}</p>`; return; }
   if (!location.hash.startsWith("#grammar")) return;
   const verb = verbData.verbs.find((v) => v.id === id)?.id || form.verb;
   if (id) form.verb = verb;
   if (!$("#bf")) {
-    const vname = (v) => lang === "en" ? v.en : v.ur || v.en;
+    const vname = (v) => verbName(v.id);
     const opt = (list, cur) => list.map(([v, label]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`).join("");
-    const nouns = verbData.nouns.map((n) => [n.en, `${n.en} · ${n.word}`]);
+    const nouns = verbData.nouns.map((n) => [n.en, `${TEXT["n_" + n.en] ? t("n_" + n.en) : n.en} · ${n.word}`]);
     const pick = (name, label, list) => `<label class="field"><span>${label}</span><select class="select" name="${name}">${opt(list, form[name])}</select></label>`;
     main.innerHTML = `<div class="page-head"><h1>${t("gramTitle")}</h1><p class="muted">${t("gramLead")}</p></div><div class="stack">
-      <section class="panel"><div class="pad stack"><h2>${t("builder")}</h2><form id="bf" class="builder">
+      <nav class="switch" id="gtabs"><a href="#grammar">${t("builder")}</a><a href="#grammar/${form.verb}">${t("verbs")}</a></nav>
+      <section class="panel" id="gbuild" aria-label="${t("builder")}"><div class="line result" id="br" aria-live="polite"></div><div class="pad"><form id="bf" class="builder">
         ${pick("subject", t("subject"), [...PERSONS.map((p) => [p, t(p)]), ...nouns.slice(0, 13)])}${pick("gender", t("gender"), [["m", t("man")], ["f", t("woman")]])}
         ${pick("verb", t("verb"), verbData.verbs.filter((v) => v.id !== "be").map((v) => [v.id, vname(v)]))}
         ${pick("tense", t("tense"), [["present", t("Present")], ["future", t("Future")], ["past", t("Past")], ["past_continuous", t("past_continuous")], ["past_perfect", t("past_perfect")], ["imperative", t("imperative")], ["prohibitive", t("prohibitive")]])}
         ${pick("object", t("object"), [["", t("none")], ...nouns])}${pick("time", t("time"), [["", t("none")], ...Object.keys(verbData.times).map((x) => [x, t(x)])])}
         ${pick("place", t("place"), [["", t("none")], ...nouns.filter((n) => verbData.places.includes(n[0]))])}${pick("rel", "…", ["to", "in", "from"].map((r) => [r, t(r)]))}
-        <label class="row"><input type="checkbox" name="plural" ${form.plural ? "checked" : ""} /> ${t("object")}: ${t("plur")}</label><label class="row"><input type="checkbox" name="negative" ${form.negative ? "checked" : ""} /> ${t("negative")}</label></form></div>
-        <div class="line result" id="br" aria-live="polite" style="border-top:1px solid var(--line)"></div></section>
-      <section class="split" id="gsplit"><div class="panel list"><h2 class="pad" style="padding-bottom:.5rem">${t("verbs")}</h2><ul style="max-height:480px;overflow:auto">${verbData.verbs.map((v) => `<li><button type="button" class="item" data-v="${v.id}"><span>${esc(vname(v))}</span><span class="or" lang="oru">${esc(v.infinitive)}</span></button></li>`).join("")}</ul></div>
+        <label class="row"><input type="checkbox" name="plural" ${form.plural ? "checked" : ""} /> ${t("object")}: ${t("plur")}</label><label class="row"><input type="checkbox" name="negative" ${form.negative ? "checked" : ""} /> ${t("negative")}</label></form></div></section>
+      <section class="split" id="gsplit" aria-label="${t("verbs")}"><label class="field verb-select"><span>${t("verb")}</span><select class="select" id="vs">${opt(verbData.verbs.map((v) => [v.id, `${vname(v)} · ${v.infinitive}`]), verb)}</select></label>
+      <div class="panel list verb-list"><ul style="max-height:min(640px, 70vh);overflow:auto">${verbData.verbs.map((v) => `<li><button type="button" class="item" data-v="${v.id}"><span>${esc(vname(v))}</span><span class="or" lang="oru">${esc(v.infinitive)}</span></button></li>`).join("")}</ul></div>
       <div class="panel" id="vt" tabindex="-1"></div></section></div>`;
     $("#bf").onchange = () => { const f = $("#bf"); for (const k in form) form[k] = f[k].type === "checkbox" ? f[k].checked : f[k].value; buildSentence(); };
     main.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { location.hash = "grammar/" + b.dataset.v; });
-    buildSentence();
+    $("#vs").onchange = (e) => { location.hash = "grammar/" + e.target.value; };
   }
+  $("#gbuild").classList.toggle("hidden", !!id); $("#gsplit").classList.toggle("hidden", !id);
+  const tabs = $("#gtabs").children;
+  tabs[id ? 1 : 0].setAttribute("aria-current", "page"); tabs[id ? 0 : 1].removeAttribute("aria-current");
+  tabs[1].hash = "grammar/" + verb;
+  if (!id) { if ([...$("#bf").verb.options].some((o) => o.value === verb)) $("#bf").verb.value = verb; else form.verb = $("#bf").verb.value; buildSentence(); return; }
+  $("#vs").value = verb;
   main.querySelectorAll("[data-v]").forEach((b) => b.toggleAttribute("aria-current", b.dataset.v === verb));
-  verbTable(verb, !!id);
+  verbTable(verb);
 }
 async function buildSentence() {
   const noun = (en) => verbData.nouns.find((n) => n.en === en)?.word;
@@ -366,16 +392,23 @@ async function buildSentence() {
     $("#br").innerHTML = r.success ? sentence(r) + (r.check.errors.length ? `<div class="issues">${r.check.errors.map(issue).join("")}</div>` : "") : `<p>${t("cannot")}</p>${lang === "en" ? `<p class="muted small">${prose(r.error[0].toUpperCase() + r.error.slice(1))}.</p>` : ""}`;
   } catch (e) { if ($("#br")) $("#br").innerHTML = `<p>${errorText(e)}</p>`; }
 }
-async function verbTable(id, jump) {
+/* fades the edge of a wide table until its last column is reached */
+function sideways(box) {
+  const update = () => box.classList.toggle("more", box.scrollWidth - box.clientWidth - Math.abs(box.scrollLeft) > 8);
+  box.onscroll = update; update();
+  $("#swipe").classList.toggle("hidden", box.scrollWidth <= box.clientWidth + 1);
+}
+addEventListener("resize", () => { const box = $("#vt .table-wrap"); if (box) sideways(box); });
+async function verbTable(id) {
   try {
     const v = await api("/api/verbs?id=" + encodeURIComponent(id)), el = $("#vt");
     if (!el) return;
     const label = (s) => s.split(" · ").map(t).join(" · ");
     const guess = v.rows.some((r) => r.cells.some((c) => c.text && !c.attested));
-    el.innerHTML = `<div class="pad"><h2 class="entry-word" lang="oru" style="font-size:1.9rem">${esc(v.infinitive)}</h2><p><span class="ipa">${esc(v.ipa)}</span> · ${esc(lang === "en" ? v.en : v.ur || v.en)}</p>${v.note && lang === "en" ? `<p class="muted small">${prose(v.note)}</p>` : ""}</div>
+    el.innerHTML = `<div class="pad"><h2 class="entry-word" lang="oru" style="font-size:1.9rem">${esc(v.infinitive)}</h2><p><span class="ipa">${esc(v.ipa)}</span> · ${esc(lang === "en" ? v.en : v.ur || v.en)}</p>${v.note && lang === "en" ? `<p class="muted small">${prose(v.note)}</p>` : ""}<p class="muted small hidden" id="swipe">${t("swipe")}</p></div>
       <div class="table-wrap" tabindex="0"><table><thead><tr><th></th>${v.rows.map((r) => `<th scope="col">${label(r.label)}</th>`).join("")}</tr></thead><tbody>${PERSONS.map((p, i) => `<tr><th scope="row">${t(p)}</th>${v.rows.map((r) => { const c = r.cells[i]; return `<td class="or" lang="oru">${c.text ? c.attested ? esc(c.text) : `<span class="guess">${esc(c.text)}</span>` : '<span class="muted">–</span>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
       ${guess ? `<p class="pad small muted">${t("guess")}</p>` : ""}`;
-    if (jump) { const top = el.getBoundingClientRect().top; if (top > innerHeight * .6 || top < 0) el.scrollIntoView({ block: "start" }); }
+    sideways(el.querySelector(".table-wrap"));
   } catch (e) { if ($("#vt")) $("#vt").innerHTML = `<p class="pad">${errorText(e)}</p>`; }
 }
 
@@ -663,7 +696,7 @@ if (open) history.replaceState(null, "", "/" + ({ lexicon: "#dictionary", corpus
 shell(); route();
 addEventListener("hashchange", route);
 api("/api/status").then((d) => {
-  info = d; shell(); markTab(); if (current === "about") aboutPage();
+  info = d; shell(); markTab(); if (current === "about") aboutPage(); if (current === "ask") daily();
   if (navigator.onLine !== false && reachable) keepApp(isInstalled() && !store.get("ormuri_told", false));
 }).catch(() => {});
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});

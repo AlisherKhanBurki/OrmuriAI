@@ -40,6 +40,16 @@ with open(os.path.join(BASE_DIR, "data", "books.json"), encoding="utf-8") as _f:
     BOOKS = [b for b in json.load(_f) if all(os.path.exists(os.path.join(BASE_DIR, p["file"])) for p in b["parts"])]
 
 
+def _daily():
+    """Entries for the word of the day, chosen by hand in data/daily.json."""
+    with open(os.path.join(BASE_DIR, "data", "daily.json"), encoding="utf-8") as f:
+        found = [next((e["id"] for e in K.entries if e["hw"] == w and e["en"].startswith(en)), None) for w, en in json.load(f)]
+    return [i for i in found if i is not None]
+
+
+DAILY = _daily()
+
+
 class BadRequest(ValueError):
     pass
 
@@ -157,7 +167,7 @@ def books(_):
 def status(_):
     works = K.corpus
     return {"status": "online", "ai": bool(llm.POOL.keys), "model": llm.MODEL, "entries": len(K.entries),
-            "running_words": sum(K.count.values()), "works": len(works), "books": len(BOOKS), "verbs": len(grammar.VERBS) + 1, "modes": list(MODES), "offline_version": offline.VERSION}
+            "running_words": sum(K.count.values()), "works": len(works), "books": len(BOOKS), "verbs": len(grammar.VERBS) + 1, "modes": list(MODES), "offline_version": offline.VERSION, "daily": DAILY}
 
 
 GET = {"/api/status": status, "/api/dictionary": dictionary, "/api/verbs": verbs, "/api/corpus": corpus, "/api/books": books}

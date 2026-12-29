@@ -13,7 +13,7 @@ import threading
 from . import checker, grammar, knowledge
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_SOURCES = ("data/dictionary.json", "data/corpus.json", "data/evidence.json", "data/books.json", "ormuri/grammar.py", "ormuri/knowledge.py",
+_SOURCES = ("data/dictionary.json", "data/corpus.json", "data/evidence.json", "data/books.json", "data/daily.json", "ormuri/grammar.py", "ormuri/knowledge.py",
             "ormuri/checker.py", "ormuri/pipeline.py", "ormuri/offline.py", "ormuri/text.py", "server.py")
 
 
