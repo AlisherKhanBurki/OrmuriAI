@@ -99,6 +99,10 @@ Compiled under the aegis of the **Committee for the Preservation of Ormuri Langu
 - Farahnaz Burki (فرح ناز برکی)
 - Hikmat Yar Burki (حکمت یار برکی)
 
+## Contact
+
+Feedback, corrections and questions are welcome: [burkialisher5@gmail.com](mailto:burkialisher5@gmail.com) · [Facebook](https://www.facebook.com/alisherkhan.burki/) · [LinkedIn](https://www.linkedin.com/in/ali-sher-khan-7024082b3)
+
 ---
 
 ## 📄 License
