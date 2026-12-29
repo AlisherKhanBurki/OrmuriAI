@@ -462,10 +462,13 @@ async function openPdf(url) {
   old?.then((d) => d.destroy()).catch(() => {});
   return lib.pdf;
 }
+/* opened from the home screen, not in a browser tab */
+const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 /* The button that keeps a whole book on the phone. A download goes on while pages are turned. */
 const saving = {}, running = {};
 const storeBook = (b) => running[b.id] ||= (async () => {
   saving[b.id] = 0; keepBook(b); keepAll();
+  store.set("ormuri_removed", store.get("ormuri_removed", []).filter((id) => id !== b.id));
   try {
     await Offline.saveBook(b, (got) => {
       const n = Math.min(99, Math.floor(got / b.bytes * 100));
@@ -489,14 +492,28 @@ async function keepAll() {
   if (!books.length) { el.innerHTML = `<span class="kept">${t("allKept")}</span>`; return; }
   if (navigator.onLine === false) { el.innerHTML = ""; return; }
   el.innerHTML = `<button type="button" class="btn">${t("allSave", { n: (books.reduce((sum, b) => sum + b.bytes, 0) / 1048576).toFixed(0) })}</button>`;
-  el.querySelector("button").onclick = async () => {
-    if (all) return;
-    all = { books, done: new Set() }; keepAll();
-    try { for (const b of books) { await storeBook(b); all.done.add(b.id); keepAll(); markKept(); } toast(t("allKept")); } catch (e) { console.warn(e); toast(t("allFail"), 6000); }
-    all = null; keepAll();
-  };
+  el.querySelector("button").onclick = () => storeAll(books, true);
 }
-addEventListener("offline", keepAll); addEventListener("online", keepAll);
+async function storeAll(books, asked) {
+  if (all) return;
+  all = { books, done: new Set() }; keepAll();
+  try { for (const b of books) { await storeBook(b); all.done.add(b.id); keepAll(); markKept(); } toast(t("allKept")); } catch (e) { console.warn(e); if (asked) toast(t("allFail"), 6000); }
+  all = null; keepAll();
+}
+/* The installed app downloads the books by itself and goes on at the next start if it was interrupted. Books the reader removed stay away. */
+async function autoBooks() {
+  if (all || !isInstalled() || navigator.onLine === false || !Offline.supported) return;
+  const removed = store.get("ormuri_removed", []), list = await booksList();
+  const kept = await Promise.all(list.map((b) => Offline.bookSaved(b).catch(() => false)));
+  const books = list.filter((b, i) => !kept[i] && !removed.includes(b.id));
+  if (!books.length) return;
+  if (!store.get("ormuri_books_told", false)) {
+    store.set("ormuri_books_told", true);
+    toast(t("booksAuto", { n: (books.reduce((sum, b) => sum + b.bytes, 0) / 1048576).toFixed(0) }), 8000);
+  }
+  await storeAll(books, false);
+}
+addEventListener("offline", keepAll); addEventListener("online", () => { keepAll(); autoBooks().catch(() => {}); });
 async function keepBook(b) {
   const there = () => $("#keep") && Offline.supported && location.hash.split("/")[1] === b.id;
   if (!there()) return;
@@ -505,7 +522,7 @@ async function keepBook(b) {
   if (!there() || saving[b.id] != null) return;
   if (kept) {
     el.innerHTML = `<span class="kept">${t("bookKept")}</span> · <button type="button" class="link">${t("bookRemove")}</button>`;
-    el.querySelector("button").onclick = async () => { await Offline.removeBook(b); keepBook(b); };
+    el.querySelector("button").onclick = async () => { store.set("ormuri_removed", [...store.get("ormuri_removed", []), b.id]); await Offline.removeBook(b); keepBook(b); };
     return;
   }
   el.innerHTML = `<button type="button" class="btn">${t("bookSave", { n: (b.bytes / 1048576).toFixed(1) })}</button>`;
@@ -630,13 +647,14 @@ async function keepApp(tell) {
     if (tell && !await Offline.isSaved()) toast(t("offSaving"), 60000);
     if (navigator.serviceWorker) await Promise.race([navigator.serviceWorker.ready, new Promise((done) => setTimeout(done, 20000))]);
     await Offline.save((info || await request("/api/status")).offline_version);
-    if (!tell) return;
-    navigator.storage?.persist?.().catch(() => {});
-    store.set("ormuri_told", true);
-    toast(t("offReady"), 5000);
+    if (tell) {
+      navigator.storage?.persist?.().catch(() => {});
+      store.set("ormuri_told", true);
+      toast(t("offReady"), 5000);
+    }
   } catch (e) { console.warn("offline copy:", e); if (tell) toast(t("offFail"), 5000); }
+  autoBooks().catch((e) => console.warn("books:", e));
 }
-const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 addEventListener("appinstalled", () => { $("#install").classList.add("hidden"); keepApp(true); });
 $("#install").onclick = () => { if (installer) { installer.prompt(); installer = null; $("#install").classList.add("hidden"); } else toast(t("installIos")); };
 
@@ -646,6 +664,6 @@ shell(); route();
 addEventListener("hashchange", route);
 api("/api/status").then((d) => {
   info = d; shell(); markTab(); if (current === "about") aboutPage();
-  if (navigator.onLine !== false && reachable) keepApp(installed && !store.get("ormuri_told", false));
+  if (navigator.onLine !== false && reachable) keepApp(isInstalled() && !store.get("ormuri_told", false));
 }).catch(() => {});
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});

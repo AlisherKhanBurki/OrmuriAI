@@ -30,7 +30,7 @@ Pronunciation and word meanings always come from the dictionary. Each line shows
 - **Check**: rule check of an Ormuri sentence, without AI
 - **Library**: six books shown as their original pages, and ten typed texts with search
 
-**Without internet:** the app downloads its data when it is installed or first opened, and then the dictionary, grammar, check and library work offline (about 1.5 MB is saved on the device). Books are saved with the button below a page, or all together (about 33 MB) from the shelf. Only AI answers need a connection. `frontend/offline.js` repeats the rules of `ormuri/` in JavaScript, and `tests/test_offline.py` (needs Node.js) compares the two, so run the tests after changing a rule.
+**Without internet:** the app downloads its data when it is installed or first opened, and then the dictionary, grammar, check and library work offline (about 1.5 MB is saved on the device). The installed app also downloads all books (about 33 MB) by itself; in a browser they are saved with the button below a page or on the shelf. Only AI answers need a connection. `frontend/offline.js` repeats the rules of `ormuri/` in JavaScript, and `tests/test_offline.py` (needs Node.js) compares the two, so run the tests after changing a rule.
 
 ## Repository structure
 

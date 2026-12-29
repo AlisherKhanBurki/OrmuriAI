@@ -3,14 +3,14 @@
  * Installing it saves the app's own files and, in "ormuri-offline", the words, texts and rules used by offline.js;
  * books the reader saves are in "ormuri-books". The last two must survive an update of the app.
  */
-const SHELL = 'ormuri-ai-pwa-v4.2';
+const SHELL = 'ormuri-ai-pwa-v4.3';
 const KEEP = [SHELL, 'ormuri-offline', 'ormuri-books'];
 const FILES = [
   '/',
-  '/style.css?v=7.2',
-  '/i18n.js?v=7.2',
-  '/offline.js?v=7.2',
-  '/app.js?v=7.2',
+  '/style.css?v=7.3',
+  '/i18n.js?v=7.3',
+  '/offline.js?v=7.3',
+  '/app.js?v=7.3',
   '/fonts/naskh-arabic.woff2',
   '/fonts/plex-latin.woff2',
   '/fonts/plex-latin-ext.woff2',
