@@ -360,13 +360,13 @@ function checkPage() {
 }
 
 /* ---------- Library ---------- */
-const lib = { works: null, q: "" };
-const cleanTitle = (s) => esc(s);
+const lib = { works: null, books: null, q: "", zoom: 1, pdf: null, url: "" };
+const booksList = async () => lib.books ||= (await api("/api/books")).books;
 async function libraryPage(workId, itemId) {
   const at = location.hash, stale = () => location.hash !== at;
   try {
     if (!workId) {
-      lib.works ||= (await api("/api/corpus")).works;
+      await Promise.all([booksList(), lib.works || api("/api/corpus").then((d) => { lib.works = d.works; })]);
       if (stale()) return;
       main.innerHTML = `<div class="page-head"><h1>${t("libTitle")}</h1><p class="muted">${t("libLead")}</p></div>
         <div class="search-row" style="grid-template-columns:1fr auto"><label class="sr" for="lq">${t("libPh")}</label><input class="input" id="lq" type="search" dir="auto" autocomplete="off" placeholder="${t("libPh")}" />${kbButton("lq")}</div><div id="lr"></div>`;
@@ -374,7 +374,8 @@ async function libraryPage(workId, itemId) {
       const show = async () => {
         const mine = ++seq;
         if (lib.q.trim().length < 2) {
-          $("#lr").innerHTML = `<div class="works">${lib.works.map((w) => `<button type="button" class="panel work" data-w="${w.id}"><h2 dir="auto">${esc(w.title)}</h2><span class="muted small" dir="auto">${esc(w.author)}</span><span class="small" dir="auto">${esc(w.genre)}</span><span class="muted small">${t("parts", { n: num(w.count) })}</span></button>`).join("")}</div>`;
+          $("#lr").innerHTML = `<h2 class="shelf-head">${t("booksHead")}</h2><p class="muted small">${t("booksLead")}</p><div class="shelf">${lib.books.map((b) => `<a class="book" href="#library/${b.id}"><img src="covers/${b.id}.webp" alt="" loading="lazy" /><span class="book-title"><bdi>${esc(b.title)}</bdi></span><span class="small">${esc(b.subtitle[LI[lang]])}</span><span class="muted small"><bdi>${esc(b.author)}</bdi></span><span class="muted small">${t("pages", { n: num(b.pages) })}</span></a>`).join("")}</div>
+            <h2 class="shelf-head">${t("textsHead")}</h2><p class="muted small" style="margin-bottom:.75rem">${t("textsLead")}</p><div class="works">${lib.works.map((w) => `<button type="button" class="panel work" data-w="${w.id}"><h2 dir="auto">${esc(w.title)}</h2><span class="muted small" dir="auto">${esc(w.author)}</span><span class="small" dir="auto">${esc(w.genre)}</span><span class="muted small">${t("parts", { n: num(w.count) })}</span></button>`).join("")}</div>`;
           $("#lr").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { location.hash = "library/" + b.dataset.w; });
           return;
         }
@@ -386,17 +387,86 @@ async function libraryPage(workId, itemId) {
       box.oninput = () => { lib.q = box.value; clearTimeout(wait); wait = setTimeout(() => show().catch((e) => toast(errorText(e))), 250); };
       return await show();
     }
+    const book = (await booksList()).find((b) => b.id === workId);
+    if (stale()) return;
+    if (book) return await bookPage(book, itemId, stale);
     const w = await api("/api/corpus?" + params({ work: workId }));
     if (stale()) return;
     const i = Math.max(0, w.items.findIndex((x) => String(x.id) === itemId)), item = w.items[i];
     const text = await api("/api/corpus?" + params({ work: workId, item: item.id }));
     if (stale()) return;
     const go = (n) => `#library/${workId}/${encodeURIComponent(w.items[n].id)}`;
-    const nav = `<div class="reader-nav">${i ? `<a class="btn" href="${go(i - 1)}">${t("prev")}</a>` : "<span></span>"}<select class="select" aria-label="${t("parts", { n: "" })}">${w.items.map((x, n) => `<option value="${n}" ${n === i ? "selected" : ""}>${cleanTitle(x.title)}</option>`).join("")}</select>${i < w.items.length - 1 ? `<a class="btn" href="${go(i + 1)}">${t("next")}</a>` : "<span></span>"}</div>`;
-    main.innerHTML = `<div class="narrow stack"><p><a href="#library">${t("allWorks")}</a></p><div class="page-head" style="margin:0"><h1 dir="auto">${esc(w.title)}</h1><p class="muted" dir="auto">${esc(w.author)}</p><p class="small" dir="auto">${esc(w.desc)}</p></div>
-      ${nav}<article class="panel pad"><h2 dir="auto" style="margin-bottom:.5rem">${esc(item.title)}</h2><div class="reader" lang="oru">${esc(text.text)}</div></article></div>`;
-    $(".reader-nav select").onchange = (e) => { location.hash = go(+e.target.value).slice(1); };
+    const nav = (where) => `<nav class="reader-nav ${where}" aria-label="${esc(w.title)}">${i ? `<a class="btn" href="${go(i - 1)}">${t("prev")}</a>` : "<span></span>"}<select class="select" aria-label="${t("parts", { n: "" })}">${w.items.map((x, n) => `<option value="${n}" ${n === i ? "selected" : ""}>${esc(x.title)}</option>`).join("")}</select>${i < w.items.length - 1 ? `<a class="btn" href="${go(i + 1)}">${t("next")}</a>` : "<span></span>"}</nav>`;
+    main.innerHTML = `<div class="narrow stack"><p><a href="#library">${t("allWorks")}</a></p><div class="page-head" style="margin:0"><h1 dir="auto">${esc(w.title)}</h1><p class="muted" dir="auto">${esc(w.author)}</p>${i ? "" : `<p class="small" dir="auto">${esc(w.desc)}</p>`}</div>
+      ${nav("above")}<article class="panel pad"><h2 dir="auto" style="margin-bottom:.5rem">${esc(item.title)}</h2><div class="reader" lang="oru">${esc(text.text)}</div></article>${nav("below")}</div>`;
+    main.querySelectorAll(".reader-nav select").forEach((s) => { s.onchange = () => { location.hash = go(+s.value).slice(1); }; });
   } catch (e) { if (!stale()) main.innerHTML = `<div class="panel pad">${esc(errorText(e))}</div>`; }
+}
+
+/* The original books, one page at a time. pdf.js fetches only the parts of the file a page needs. */
+let pdfjs = null;
+async function openPdf(url) {
+  if (lib.url === url) return lib.pdf;
+  pdfjs ||= await import("/vendor/pdfjs/pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+  const old = lib.pdf;
+  lib.url = url;
+  lib.pdf = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, isEvalSupported: false }).promise;
+  lib.pdf.catch(() => { if (lib.url === url) lib.url = ""; });
+  old?.then((d) => d.destroy()).catch(() => {});
+  return lib.pdf;
+}
+async function bookPage(b, page, stale) {
+  const saved = store.get("ormuri_pages", {});
+  const n = Math.min(Math.max(parseInt(page || saved[b.id] || 1, 10) || 1, 1), b.pages);
+  store.set("ormuri_pages", { ...saved, [b.id]: n });
+  let before = 0, part = b.parts[0], at = 0;
+  const groups = b.parts.map((p) => {
+    const start = before;
+    before += p.pages;
+    if (n > start && n <= before) { part = p; at = n - start; }
+    const name = p.title[LI[lang]];
+    const options = Array.from({ length: p.pages }, (_, i) => `<option value="${start + i + 1}" ${start + i + 1 === n ? "selected" : ""}>${p.first ? t("page", { n: p.first + i }) : esc(name) + (p.pages > 1 ? " " + (i + 1) : "")}</option>`).join("");
+    return p.first && name ? `<optgroup label="${esc(name)}">${options}</optgroup>` : options;
+  }).join("");
+  const go = (x) => `#library/${b.id}/${x}`;
+  const nav = (where) => `<nav class="reader-nav ${where}" aria-label="${esc(b.title)}">${n > 1 ? `<a class="btn" href="${go(n - 1)}">${t("prev")}</a>` : "<span></span>"}<select class="select" aria-label="${t("goPage")}">${groups}</select>${n < b.pages ? `<a class="btn" href="${go(n + 1)}">${t("next")}</a>` : "<span></span>"}</nav>`;
+  main.innerHTML = `<div class="narrow stack"><div class="book-bar"><a href="#library">${t("allWorks")}</a><h1><bdi>${esc(b.title)}</bdi></h1>
+      <span class="row"><button type="button" class="btn icon" id="zout" aria-label="${t("zoomOut")}" title="${t("zoomOut")}">−</button><button type="button" class="btn icon" id="zin" aria-label="${t("zoomIn")}" title="${t("zoomIn")}">+</button></span></div>
+    ${nav("above")}<div class="sheet" id="sheet" tabindex="0"><p class="muted pad" role="status">${t("loadingPage")}</p></div>
+    <p class="small"><a href="${part.url}" target="_blank" rel="noopener">${t("openFile")}</a></p>${nav("below")}</div>`;
+  main.querySelectorAll(".reader-nav select").forEach((s) => { s.onchange = () => { location.hash = go(s.value).slice(1); }; });
+  const sheet = $("#sheet"), label = `${b.title}, ${n} / ${b.pages}`;
+  let job = 0;
+  const draw = async () => {
+    const mine = ++job, width = Math.max(200, sheet.clientWidth) * lib.zoom;
+    $("#zout").disabled = lib.zoom <= 1; $("#zin").disabled = lib.zoom >= 3;
+    let el;
+    if (part.type === "image") {
+      el = Object.assign(new Image(), { src: part.url, alt: label });
+      await el.decode();
+    } else {
+      const doc = await openPdf(part.url), pg = await doc.getPage(at);
+      const size = pg.getViewport({ scale: 1 }), fit = width / size.width;
+      const sharp = Math.min(devicePixelRatio || 1, Math.sqrt(14e6 / (width * size.height * fit)));
+      const view = pg.getViewport({ scale: fit * sharp });
+      el = document.createElement("canvas");
+      el.width = Math.floor(view.width); el.height = Math.floor(view.height);
+      el.setAttribute("role", "img"); el.setAttribute("aria-label", label);
+      await pg.render({ canvasContext: el.getContext("2d"), viewport: view }).promise;
+    }
+    if (stale() || mine !== job) return;
+    el.style.width = width + "px";
+    const old = sheet.querySelector("canvas, img") ? (sheet.scrollLeft + sheet.clientWidth / 2) / sheet.scrollWidth : null;
+    sheet.replaceChildren(el);
+    // Ormuri pages begin at the right; when zooming, keep the same spot in view
+    sheet.scrollLeft = old === null || sheet.scrollWidth <= sheet.clientWidth ? (b.ltr ? 0 : sheet.scrollWidth) : lib.lastZoom === 1 && !b.ltr ? sheet.scrollWidth : old * sheet.scrollWidth - sheet.clientWidth / 2;
+    lib.lastZoom = lib.zoom;
+  };
+  const show = () => draw().catch((e) => { console.warn(e); if (!stale()) sheet.innerHTML = `<p class="pad">${t("e_net")}</p>`; });
+  const zoom = (by) => { lib.zoom = Math.min(3, Math.max(1, lib.zoom + by)); show(); };
+  $("#zin").onclick = () => zoom(.5); $("#zout").onclick = () => zoom(-.5);
+  await show();
 }
 
 /* ---------- About ---------- */
@@ -431,7 +501,7 @@ function shell() {
   $("#lang").value = lang;
   $("#theme").innerHTML = I.theme; $("#theme").title = t("theme"); $("#theme").setAttribute("aria-label", t("theme"));
   $("#tabs").innerHTML = ["ask", "dictionary", "grammar", "check", "library"].map((p) => `<a href="#${p}">${I[p]}<span>${t(p)}</span></a>`).join("");
-  $("#foot").innerHTML = `<div><span>${info ? t("foot", { e: num(info.entries), v: info.verbs, t: info.works }) : ""}</span><a href="#about">${t("about")}</a></div>`;
+  $("#foot").innerHTML = `<div><span>${info ? t("foot", { e: num(info.entries), v: info.verbs, t: info.works, b: info.books }) : ""}</span><a href="#about">${t("about")}</a></div>`;
 }
 $("#lang").onchange = (e) => { lang = e.target.value; try { localStorage.setItem("ormuri_app_lang", lang); } catch { /* private mode */ } current = ""; main.innerHTML = ""; shell(); route(); };
 $("#theme").onclick = () => {

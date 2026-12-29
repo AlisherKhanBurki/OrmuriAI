@@ -8,11 +8,14 @@ Ormuri AI web server: static frontend + JSON API. Standard library only.
   GET  /api/dictionary  ?q=&class=&offset=   |  ?id=
   GET  /api/verbs       |  ?id=eat
   GET  /api/corpus      |  ?work=&item=  |  ?q=
+  GET  /api/books       the original books and their sections
+  GET  /books/ID/N      file of section N, in ranges
   GET  /api/status
 """
 import gzip
 import json
 import os
+import re
 import sys
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -32,6 +35,8 @@ BUILDER_NOUNS = ("man", "woman", "boy", "girl", "mother", "father", "brother", "
                  "letter", "word", "money", "work", "door", "name", *BUILDER_PLACES)
 TUTOR = Tutor()
 K = TUTOR.k
+with open(os.path.join(BASE_DIR, "data", "books.json"), encoding="utf-8") as _f:
+    BOOKS = [b for b in json.load(_f) if all(os.path.exists(os.path.join(BASE_DIR, p["file"])) for p in b["parts"])]
 
 
 class BadRequest(ValueError):
@@ -143,19 +148,24 @@ def corpus(q):
     return {"works": [{**{k: v for k, v in w.items() if k != "items"}, "count": len(w["items"])} for w in works]}
 
 
+def books(_):
+    return {"books": [{**b, "parts": [{**{k: v for k, v in p.items() if k != "file"}, "url": f"/books/{b['id']}/{i}", "name": os.path.basename(p["file"])}
+                                      for i, p in enumerate(b["parts"])]} for b in BOOKS]}
+
+
 def status(_):
     works = K.corpus
     return {"status": "online", "ai": bool(llm.POOL.keys), "model": llm.MODEL, "entries": len(K.entries),
-            "running_words": sum(K.count.values()), "works": len(works), "verbs": len(grammar.VERBS) + 1, "modes": list(MODES)}
+            "running_words": sum(K.count.values()), "works": len(works), "books": len(BOOKS), "verbs": len(grammar.VERBS) + 1, "modes": list(MODES)}
 
 
-GET = {"/api/status": status, "/api/dictionary": dictionary, "/api/verbs": verbs, "/api/corpus": corpus}
+GET = {"/api/status": status, "/api/dictionary": dictionary, "/api/verbs": verbs, "/api/corpus": corpus, "/api/books": books}
 POST = {"/api/generate": ask, "/api/check": check, "/api/build": build}
 
 
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml"}
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript", ".webp": "image/webp", ".json": "application/json", ".svg": "image/svg+xml"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=FRONTEND_DIR, **kwargs)
@@ -166,7 +176,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
-        if not self.path.startswith("/api/"):
+        if not self.path.startswith(("/api/", "/books/")):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
@@ -180,6 +190,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(data if data is not None else {"error": "Not found"}, 200 if data is not None else 404)
         if url.path.startswith("/api/"):
             return self.send_json({"error": "Not found"}, 404)
+        if url.path.startswith("/books/"):
+            return self.send_book(url.path)
         return super().do_GET()
 
     def do_POST(self):
@@ -231,6 +243,43 @@ class Handler(SimpleHTTPRequestHandler):
                 send("error", problem(exc))
             except OSError:
                 pass
+
+    def send_book(self, path):
+        """Only files listed in data/books.json; in ranges, so a reader fetches just the page it shows."""
+        m = re.fullmatch(r"/books/([\w-]+)/(\d{1,3})", path)
+        book = next((b for b in BOOKS if m and b["id"] == m[1]), None)
+        if not book or int(m[2]) >= len(book["parts"]):
+            return self.send_json({"error": "Not found"}, 404)
+        part = book["parts"][int(m[2])]
+        with open(os.path.join(BASE_DIR, part["file"]), "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            start, end, code = 0, size - 1, 200
+            r = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+            if r and (r[1] or r[2]):
+                start = int(r[1]) if r[1] else max(0, size - int(r[2]))
+                end = min(int(r[2]), size - 1) if r[1] and r[2] else size - 1
+                code = 206
+                if start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    return self.end_headers()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/pdf" if part["type"] == "pdf" else "image/jpeg")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            if code == 206:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            f.seek(start)
+            left = end - start + 1
+            try:
+                while left > 0 and (chunk := f.read(min(65536, left))):
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except (BrokenPipeError, ConnectionError):
+                self.close_connection = True  # the reader turned the page
 
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")

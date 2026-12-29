@@ -1,0 +1,268 @@
+[
+ {
+  "id": "prechaak-novel",
+  "title": "پرېچاک",
+  "subtitle": [
+   "Prechaak, a novel in Ormuri",
+   "پرېچاک، ارمڑی ناول",
+   "پرېچاک، ارمړی ناول"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Novel and Books/Prechak Ormuri Novel/Novelty2.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 243,
+    "type": "pdf"
+   }
+  ],
+  "pages": 243
+ },
+ {
+  "id": "first-book",
+  "title": "ماخ اخوئ زبان ته ګور غاړه زر ژيېن؟",
+  "subtitle": [
+   "The first Ormuri book (1999)",
+   "ارمڑی کی پہلی کتاب (1999)",
+   "د ارمړي لومړی کتاب (1999)"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Novel and Books/Ormuri First Ever Book (1999) by Rozi Khan Burki.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 128,
+    "type": "pdf"
+   }
+  ],
+  "pages": 128
+ },
+ {
+  "id": "poetry-collection",
+  "title": "Ormuri Poetry Collection",
+  "subtitle": [
+   "Poems in Ormuri",
+   "ارمڑی شاعری کا مجموعہ",
+   "د ارمړي شعرونو ټولګه"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Novel and Books/Ormuri Poetry Collection by Rozi Khan Burki.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 151,
+    "type": "pdf"
+   }
+  ],
+  "pages": 151
+ },
+ {
+  "id": "proverbs-book",
+  "title": "وَرمَړو متلي",
+  "subtitle": [
+   "Ormuri proverbs, explained in Ormuri",
+   "ارمڑی ضرب الامثال",
+   "ارمړي متلونه"
+  ],
+  "author": "Farhana Burki (فرحانه برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Novel and Books/Ormuri Proverbs by Farah Burki.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 208,
+    "type": "pdf"
+   }
+  ],
+  "pages": 208
+ },
+ {
+  "id": "dictionary-book",
+  "title": "ارمڑی ڈکشنری",
+  "subtitle": [
+   "Ormuri Dictionary: Ormuri to Urdu and English",
+   "ارمڑی سے اردو اور انگریزی",
+   "له ارمړي اردو او انګلیسي ته"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri-Dictionary/0=BookCover.jpg",
+    "title": [
+     "Cover",
+     "سرورق",
+     "پوښ"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "image"
+   },
+   {
+    "file": "Ormuri-Dictionary/1- Art-1 (back page blank).jpg",
+    "title": [
+     "Inside cover",
+     "اندرونی سرورق",
+     "دننه پوښ"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "image"
+   },
+   {
+    "file": "Ormuri-Dictionary/2 copyright (One Page)2.pdf",
+    "title": [
+     "Copyright",
+     "حقوقِ اشاعت",
+     "د چاپ حقونه"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/3 Ormuri Dictionary (One Page).pdf",
+    "title": [
+     "Title page",
+     "عنوان",
+     "سرلیک"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/4 Table of contents.pdf",
+    "title": [
+     "Contents",
+     "فہرست",
+     "لړلیک"
+    ],
+    "first": null,
+    "pages": 2,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/5  Bismillah (One Page).pdf",
+    "title": [
+     "Bismillah",
+     "بسم اللہ",
+     "بسم الله"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/6  Ormuri-IPA Transcription (One Page).pdf",
+    "title": [
+     "Letters and sounds",
+     "حروف اور آوازیں",
+     "توري او غږونه"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/7 Dedication2.pdf",
+    "title": [
+     "Dedication",
+     "انتساب",
+     "ډالۍ"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/8-9 (1) Urdu Introduct 7-34 (2) Abbreviation 35-38.pdf",
+    "title": [
+     "Introduction and abbreviations",
+     "تعارف اور مخففات",
+     "سریزه او لنډیزونه"
+    ],
+    "first": 8,
+    "pages": 31,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/10 DictionaryWithPict-Exclusive Care (Reasonable).pdf",
+    "title": [
+     "Dictionary",
+     "لغت",
+     "قاموس"
+    ],
+    "first": 43,
+    "pages": 335,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/11-12 Ormuri Infinitives and About the Language 11th April  2022.pdf",
+    "title": [
+     "Verbs and about the language",
+     "مصادر اور زبان کے بارے میں",
+     "مصدرونه او د ژبې په اړه"
+    ],
+    "first": 378,
+    "pages": 87,
+    "type": "pdf"
+   },
+   {
+    "file": "Ormuri-Dictionary/Art-2 (Last Page).jpg",
+    "title": [
+     "Back page",
+     "آخری صفحہ",
+     "وروستۍ پاڼه"
+    ],
+    "first": null,
+    "pages": 1,
+    "type": "image"
+   }
+  ],
+  "pages": 463
+ },
+ {
+  "id": "ormuri-language",
+  "ltr": true,
+  "title": "Ormuri Language (Takkar)",
+  "subtitle": [
+   "An article in English on the language and its study",
+   "زبان اور اس کی تحقیق پر انگریزی مضمون",
+   "د ژبې او د هغې د څېړنې په اړه انګلیسي مقاله"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Novel and Books/Ormuri Language (Takkar).pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 7,
+    "type": "pdf"
+   }
+  ],
+  "pages": 7
+ }
+]

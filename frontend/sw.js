@@ -3,15 +3,15 @@
  * Enables Progressive Web App (PWA) offline capability, fast startup, and app caching.
  */
 
-const CACHE_NAME = 'ormuri-ai-pwa-v3.3';
+const CACHE_NAME = 'ormuri-ai-pwa-v3.5';
 
 // Core assets to pre-cache on install
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
-  '/style.css?v=6.2',
-  '/i18n.js?v=6.2',
-  '/app.js?v=6.2',
+  '/style.css?v=6.4',
+  '/i18n.js?v=6.4',
+  '/app.js?v=6.4',
   '/manifest.json?v=3',
   '/favicon.svg?v=2',
   '/favicon.ico?v=2',
@@ -61,7 +61,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // 1. Skip non-GET requests
-  if (request.method !== 'GET') {
+  // Books are read in byte ranges, which this cache cannot hold
+  if (request.method !== 'GET' || url.pathname.startsWith('/books/')) {
     return;
   }
 
