@@ -62,10 +62,10 @@ const errorText = (e) => e?.code === "quota" ? t("e_quota") : e?.code === "model
 const params = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== "" && v != null)).toString();
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const el = $("#toast");
   el.textContent = msg; el.classList.add("on");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), ms);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); } catch {
@@ -592,7 +592,21 @@ let installer = null;
 const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone;
 if (ios) $("#install").classList.remove("hidden");
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; $("#install").classList.remove("hidden"); });
-addEventListener("appinstalled", () => $("#install").classList.add("hidden"));
+/* sw.js saves the words, texts and rules while the app is being installed. This fills in a copy that is missing or out of date,
+   and tells the reader once, after the app was put on the phone. */
+async function keepApp(tell) {
+  try {
+    if (tell && !await Offline.isSaved()) toast(t("offSaving"), 60000);
+    if (navigator.serviceWorker) await Promise.race([navigator.serviceWorker.ready, new Promise((done) => setTimeout(done, 20000))]);
+    await Offline.save((info || await request("/api/status")).offline_version);
+    if (!tell) return;
+    navigator.storage?.persist?.().catch(() => {});
+    store.set("ormuri_told", true);
+    toast(t("offReady"), 5000);
+  } catch (e) { console.warn("offline copy:", e); if (tell) toast(t("offFail"), 5000); }
+}
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+addEventListener("appinstalled", () => { $("#install").classList.add("hidden"); keepApp(true); });
 $("#install").onclick = () => { if (installer) { installer.prompt(); installer = null; $("#install").classList.add("hidden"); } else toast(t("installIos")); };
 
 const open = new URLSearchParams(location.search).get("open");
@@ -601,7 +615,6 @@ shell(); route();
 addEventListener("hashchange", route);
 api("/api/status").then((d) => {
   info = d; shell(); markTab(); if (current === "about") aboutPage();
-  // keep the phone's copy up to date, after the page itself has loaded
-  setTimeout(() => Offline.save(d.offline_version).then((first) => { if (first) toast(t("offReady")); }).catch((e) => console.warn("offline copy:", e)), 1500);
+  if (navigator.onLine !== false && reachable) keepApp(installed && !store.get("ormuri_told", false));
 }).catch(() => {});
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});

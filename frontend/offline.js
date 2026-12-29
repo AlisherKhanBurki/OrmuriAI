@@ -447,17 +447,18 @@ const Offline = (() => {
     const r = has && await (await caches.open(DATA)).match(URL_);
     return r ? engine(await r.json()) : null;
   })().catch(() => null).then((e) => { if (!e) ready = null; return e; });
-  /* true when a new copy was saved */
-  async function save(version) {
-    if (!has || !version) return false;
+  const isSaved = async () => has && !!await (await caches.open(DATA)).match(URL_);
+  /* Fetches the copy only if it is missing or older than the server's. */
+  let running = null;
+  const save = (version) => running ||= (async () => {
+    if (!has) throw new Error("this browser cannot save files");
     const box = await caches.open(DATA), old = await box.match(URL_);
-    if (old && old.headers.get("X-Offline-Version") === version) return false;
+    if (old && old.headers.get("X-Offline-Version") === version) return;
     const r = await fetch(URL_, { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     await box.put(URL_, r);
     ready = null;
-    return !old;
-  }
+  })().finally(() => { running = null; });
   const bookFile = async (url) => { const r = has && await (await caches.open(BOOKS)).match(url).catch(() => null); return r ? r.blob() : null; };
   async function bookSaved(b) {
     if (!has) return false;
@@ -474,6 +475,6 @@ const Offline = (() => {
     }
   }
   async function removeBook(b) { const box = await caches.open(BOOKS); await Promise.all(b.parts.map((p) => box.delete(p.url))); }
-  return { engine, load, save, bookFile, bookSaved, saveBook, removeBook, supported: has };
+  return { engine, load, save, isSaved, bookFile, bookSaved, saveBook, removeBook, supported: has };
 })();
 if (typeof module !== "undefined") module.exports = Offline;

@@ -1,16 +1,16 @@
 /*
  * Ormuri AI service worker: opens the app without internet.
- * The app's own files are kept here. The words, texts and rules are kept by offline.js in "ormuri-offline",
- * and books the reader saves in "ormuri-books"; both must survive an update of the app.
+ * Installing it saves the app's own files and, in "ormuri-offline", the words, texts and rules used by offline.js;
+ * books the reader saves are in "ormuri-books". The last two must survive an update of the app.
  */
-const SHELL = 'ormuri-ai-pwa-v4.0';
+const SHELL = 'ormuri-ai-pwa-v4.1';
 const KEEP = [SHELL, 'ormuri-offline', 'ormuri-books'];
 const FILES = [
   '/',
-  '/style.css?v=7.0',
-  '/i18n.js?v=7.0',
-  '/offline.js?v=7.0',
-  '/app.js?v=7.0',
+  '/style.css?v=7.1',
+  '/i18n.js?v=7.1',
+  '/offline.js?v=7.1',
+  '/app.js?v=7.1',
   '/fonts/naskh-arabic.woff2',
   '/fonts/plex-latin.woff2',
   '/fonts/plex-latin-ext.woff2',
@@ -30,8 +30,19 @@ const FILES = [
   '/apple-touch-icon.png'
 ];
 
+/* Part of the installation, so it goes on when the page is closed. If it fails, the app tries again when it is next opened. */
+async function saveData() {
+  const box = await caches.open('ormuri-offline');
+  if (await box.match('/api/offline')) return; // app.js replaces an older copy
+  const r = await fetch('/api/offline', { cache: 'no-store' });
+  if (r.ok) await box.put('/api/offline', r);
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(Promise.all([
+    caches.open(SHELL).then((cache) => cache.addAll(FILES)),
+    saveData().catch(() => {})
+  ]).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
