@@ -418,10 +418,10 @@ async function libraryPage(workId, itemId) {
       const show = async () => {
         const mine = ++seq;
         if (lib.q.trim().length < 2) {
-          $("#lr").innerHTML = `<h2 class="shelf-head">${t("booksHead")}</h2><p class="muted small">${t("booksLead")}</p><div class="shelf">${lib.books.map((b) => `<a class="book" href="#library/${b.id}"><img src="covers/${b.id}.webp" alt="" loading="lazy" /><span class="book-title"><bdi>${esc(b.title)}</bdi></span><span class="small">${esc(b.subtitle[LI[lang]])}</span><span class="muted small"><bdi>${esc(b.author)}</bdi></span><span class="muted small">${t("pages", { n: num(b.pages) })}</span><span class="small kept hidden" data-kept="${b.id}">${t("bookKept")}</span></a>`).join("")}</div>
+          $("#lr").innerHTML = `<h2 class="shelf-head">${t("booksHead")}</h2><p class="muted small">${t("booksLead")}</p><div class="keep-all small" id="keepall"></div><div class="shelf">${lib.books.map((b) => `<a class="book" href="#library/${b.id}"><img src="covers/${b.id}.webp" alt="" loading="lazy" /><span class="book-title"><bdi>${esc(b.title)}</bdi></span><span class="small">${esc(b.subtitle[LI[lang]])}</span><span class="muted small"><bdi>${esc(b.author)}</bdi></span><span class="muted small">${t("pages", { n: num(b.pages) })}</span><span class="small kept hidden" data-kept="${b.id}">${t("bookKept")}</span></a>`).join("")}</div>
             <h2 class="shelf-head">${t("textsHead")}</h2><p class="muted small" style="margin-bottom:.75rem">${t("textsLead")}</p><div class="works">${lib.works.map((w) => `<button type="button" class="panel work" data-w="${w.id}"><h2 dir="auto">${esc(w.title)}</h2><span class="muted small" dir="auto">${esc(w.author)}</span><span class="small" dir="auto">${esc(w.genre)}</span><span class="muted small">${t("parts", { n: num(w.count) })}</span></button>`).join("")}</div>`;
           $("#lr").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { location.hash = "library/" + b.dataset.w; });
-          lib.books.forEach(async (b) => { if (await Offline.bookSaved(b).catch(() => false)) $(`[data-kept="${b.id}"]`)?.classList.remove("hidden"); });
+          markKept(); keepAll();
           return;
         }
         const r = await api("/api/corpus?" + params({ q: lib.q.trim() }));
@@ -463,22 +463,53 @@ async function openPdf(url) {
   return lib.pdf;
 }
 /* The button that keeps a whole book on the phone. A download goes on while pages are turned. */
-const saving = {};
+const saving = {}, running = {};
+const storeBook = (b) => running[b.id] ||= (async () => {
+  saving[b.id] = 0; keepBook(b); keepAll();
+  try {
+    await Offline.saveBook(b, (got) => {
+      const n = Math.min(99, Math.floor(got / b.bytes * 100));
+      if (n !== saving[b.id]) { saving[b.id] = n; keepBook(b); keepAll(); }
+    });
+  } finally { delete saving[b.id]; delete running[b.id]; keepBook(b); }
+})();
+/* On the shelf: one button for every book that is not saved yet. Books already finished stay if it is interrupted. */
+let all = null;
+const markKept = () => lib.books.forEach(async (b) => { const kept = await Offline.bookSaved(b).catch(() => false); $(`[data-kept="${b.id}"]`)?.classList.toggle("hidden", !kept); });
+async function keepAll() {
+  if (!$("#keepall") || !Offline.supported) return;
+  if (all) {
+    const n = Math.floor(all.books.reduce((sum, b) => sum + (all.done.has(b.id) ? 100 : saving[b.id] || 0) * b.bytes, 0) / all.books.reduce((sum, b) => sum + b.bytes, 0));
+    $("#keepall").innerHTML = `<progress max="100" value="${n}" aria-label="${t("allSave", { n: "" })}"></progress><span>${t("allSaving", { n })}</span>`;
+    return;
+  }
+  const kept = await Promise.all(lib.books.map((b) => Offline.bookSaved(b).catch(() => false)));
+  const books = lib.books.filter((_, i) => !kept[i]), el = $("#keepall");
+  if (!el || all) return;
+  if (!books.length) { el.innerHTML = `<span class="kept">${t("allKept")}</span>`; return; }
+  if (navigator.onLine === false) { el.innerHTML = ""; return; }
+  el.innerHTML = `<button type="button" class="btn">${t("allSave", { n: (books.reduce((sum, b) => sum + b.bytes, 0) / 1048576).toFixed(0) })}</button>`;
+  el.querySelector("button").onclick = async () => {
+    if (all) return;
+    all = { books, done: new Set() }; keepAll();
+    try { for (const b of books) { await storeBook(b); all.done.add(b.id); keepAll(); markKept(); } toast(t("allKept")); } catch (e) { console.warn(e); toast(t("allFail"), 6000); }
+    all = null; keepAll();
+  };
+}
+addEventListener("offline", keepAll); addEventListener("online", keepAll);
 async function keepBook(b) {
+  const there = () => $("#keep") && Offline.supported && location.hash.split("/")[1] === b.id;
+  if (!there()) return;
+  if (saving[b.id] != null) { $("#keep").innerHTML = `<span>${t("bookSaving", { n: saving[b.id] })}</span>`; return; }
   const kept = await Offline.bookSaved(b).catch(() => false), el = $("#keep");
-  if (!el || !Offline.supported || location.hash.split("/")[1] !== b.id) return;
-  if (saving[b.id] != null) { el.innerHTML = `<span role="status">${t("bookSaving", { n: saving[b.id] })}</span>`; return; }
+  if (!there() || saving[b.id] != null) return;
   if (kept) {
     el.innerHTML = `<span class="kept">${t("bookKept")}</span> · <button type="button" class="link">${t("bookRemove")}</button>`;
     el.querySelector("button").onclick = async () => { await Offline.removeBook(b); keepBook(b); };
     return;
   }
   el.innerHTML = `<button type="button" class="btn">${t("bookSave", { n: (b.bytes / 1048576).toFixed(1) })}</button>`;
-  el.querySelector("button").onclick = async () => {
-    saving[b.id] = 0; keepBook(b);
-    try { await Offline.saveBook(b, (n) => { saving[b.id] = n; keepBook(b); }); } catch (e) { console.warn(e); toast(t("bookFail")); }
-    delete saving[b.id]; keepBook(b);
-  };
+  el.querySelector("button").onclick = () => storeBook(b).catch((e) => { console.warn(e); toast(t("bookFail")); });
 }
 async function bookPage(b, page, stale) {
   const saved = store.get("ormuri_pages", {});

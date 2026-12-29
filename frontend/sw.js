@@ -3,14 +3,14 @@
  * Installing it saves the app's own files and, in "ormuri-offline", the words, texts and rules used by offline.js;
  * books the reader saves are in "ormuri-books". The last two must survive an update of the app.
  */
-const SHELL = 'ormuri-ai-pwa-v4.1';
+const SHELL = 'ormuri-ai-pwa-v4.2';
 const KEEP = [SHELL, 'ormuri-offline', 'ormuri-books'];
 const FILES = [
   '/',
-  '/style.css?v=7.1',
-  '/i18n.js?v=7.1',
-  '/offline.js?v=7.1',
-  '/app.js?v=7.1',
+  '/style.css?v=7.2',
+  '/i18n.js?v=7.2',
+  '/offline.js?v=7.2',
+  '/app.js?v=7.2',
   '/fonts/naskh-arabic.woff2',
   '/fonts/plex-latin.woff2',
   '/fonts/plex-latin-ext.woff2',
@@ -75,8 +75,8 @@ self.addEventListener('fetch', (event) => {
   const request = event.request, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   if (url.pathname.startsWith('/books/')) {
-    // pages are read in ranges straight from the server; a saved book can still be opened as a whole file
-    if (!request.headers.has('range')) event.respondWith(fetch(request).catch(async () => await caches.match(url.pathname) || Response.error()));
+    // reading and saving go straight to the server; only opening the original file falls back to a saved book
+    if (request.mode === 'navigate') event.respondWith(fetch(request).catch(async () => await caches.match(url.pathname) || Response.error()));
     return;
   }
   if (request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html')) return event.respondWith(page(event));

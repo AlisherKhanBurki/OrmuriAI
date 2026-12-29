@@ -465,13 +465,19 @@ const Offline = (() => {
     const box = await caches.open(BOOKS);
     return (await Promise.all(b.parts.map((p) => box.match(p.url)))).every(Boolean);
   }
+  /* progress is called with the bytes received so far */
   async function saveBook(b, progress) {
     navigator.storage?.persist?.().catch(() => {});
-    const box = await caches.open(BOOKS), urls = [...VIEWER, ...b.parts.map((p) => p.url)];
-    let done = 0;
-    for (const url of urls) {
-      if (!await box.match(url)) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(r.status); await box.put(url, r); }
-      progress(Math.round(++done / urls.length * 100));
+    const box = await caches.open(BOOKS);
+    let got = 0;
+    for (const url of [...VIEWER, ...b.parts.map((p) => p.url)]) {
+      const count = (n) => { if (!VIEWER.includes(url)) progress(got += n); };
+      const old = await box.match(url);
+      if (old) { count(+old.headers.get("Content-Length") || 0); continue; }
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      const counted = r.body.pipeThrough(new TransformStream({ transform(chunk, out) { count(chunk.length); out.enqueue(chunk); } }));
+      await box.put(url, new Response(counted, { headers: r.headers }));
     }
   }
   async function removeBook(b) { const box = await caches.open(BOOKS); await Promise.all(b.parts.map((p) => box.delete(p.url))); }

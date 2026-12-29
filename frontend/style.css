@@ -48,6 +48,10 @@ main:focus { outline: none; }
 .net { padding: .5rem 1.25rem; background: var(--warn-soft); color: var(--ink); text-align: center; font-size: .9rem; }
 .kept { color: var(--accent); font-weight: 500; }
 .off-note { display: grid; gap: .6rem; justify-items: start; background: var(--sunk); }
+.keep-all { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-top: .75rem; }
+.keep-all:empty { display: none; }
+.keep-all .btn { white-space: normal; padding-block: .4rem; }
+.keep-all progress { width: 100%; max-width: 420px; height: 8px; accent-color: var(--accent); }
 .book-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; }
 
 /* header */
