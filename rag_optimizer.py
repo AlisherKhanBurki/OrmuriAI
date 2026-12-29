@@ -69,6 +69,12 @@ _KEEP_FINAL_E_ROOTS: Set[str] = {
     "awake", "wake", "ride", "bite", "hide", "close", "serve", "dance", "arrive", "bathe",
 }
 
+_NO_STRIP_ING: Set[str] = {
+    "bring", "spring", "sibling", "morning", "evening", "thing", "nothing",
+    "something", "anything", "everything", "string", "swing", "king", "ring",
+    "wing", "sing", "ceiling", "building", "wedding", "dwelling",
+}
+
 
 def canonical_en_lemma(token: str) -> str:
     """Reduce an inflected English word to a single clean canonical base form."""
@@ -77,7 +83,7 @@ def canonical_en_lemma(token: str) -> str:
         return IRREGULAR_LEMMAS[t]
     if len(t) > 4 and t.endswith("ies"):
         return t[:-3] + "y"
-    if len(t) > 4 and t.endswith("ing"):
+    if len(t) > 4 and t.endswith("ing") and t not in _NO_STRIP_ING:
         stem = t[:-3]
         if (stem + "e") in _KEEP_FINAL_E_ROOTS:
             return stem + "e"
@@ -292,6 +298,8 @@ SEMANTIC_CLUSTERS: Dict[str, List[str]] = {
     # Actions & Verbs
     'have': ['دَری', 'دېری', 'درونک', 'از', 'نام'],
     'be': ['بیوک', 'ݭیوک', 'هۀ', 'هوم', 'هې'],
+    'kill': ['وَزن', 'وزنه', 'وݫیوک', 'وزُک'],
+    'مارنا': ['وَزن', 'وزنه', 'وݫیوک', 'دون', 'ځن'],
     'go': ['چیو', 'څوم', 'څَوا', 'څېک'],
     'جانا': ['چیو', 'څوم', 'څَوا', 'څېک'],
     'come': ['زوم', 'زا', 'زوک', 'زاک', 'زَوَک'],
@@ -332,8 +340,8 @@ CORE_FUNCTION_WORD_MATRIX = """## Module 0: VERIFIED KANIGURAM ORMURI GRAMMAR, C
 - **Become / Passive (`ݭیوک` / `سَۀ`)**: Pres 1SG `سُم/سم`, 2SG `سُن`, 3SG `سَۀ`, 3PL `سېن`, Imp `سون` | Past M.Sg `ݭیوک` (1SG `ݭیوکم`, 2SG `ݭیوکې`), F.Sg `سُک`, 1PL `سُک يېن`, 3PL `سُکِن`
 
 ### 3. Exact TAM Rules (Verb Book p.1 & Primer 2 p.64, 86-89)
-- **Present / Habitual / Progressive**: **`بُو` + FINITE PRESENT STEM** (suffixes `-م` 1SG, `-يېن` 1PL, `Ø` 2SG, `-ئ` 2PL, `-ی` 3SG, `-ِن` 3PL; e.g., `سمیر بُو څوا` "Sameer goes/is going", `از بُو شور کی څوم` "I am going to town", `پُس بُو پون زر ګَلا` "cat is sleeping on the roof", `شوان بُو وݫی پَوی` "shepherd grazes goats").
-- **Past Continuous ("was V-ing") ONLY**: **`بُو` + INFINITIVE (`-ک`)** (e.g., `سمیر بُو څېک` "Sameer **was** going", `پُس بُو نوستک` "cat **was** sleeping"). **CRITICAL: NEVER use `بُو + infinitive` for present tense, and NEVER write `بُو <VN -tsən> هۀ`!**
+- **Present / Habitual / Progressive**: **`بُو` + FINITE PRESENT STEM** (suffixes `-م` 1SG, `-يېن` 1PL, `Ø` 2SG, `-ئ` 2PL, `-ی` 3SG, `-ِن` 3PL; e.g., `تیوس بئ، ماخ بُو څېن` "You stay, we are going", `ګِرديے شیو، ګِرديے ریوز بُو ګَل` "you sleep all night, all day", `انګرېز بُو څوا نک` "the English will not go", `زئ اِر افه ر بُو زا` "come! and he comes").
+- **Past Continuous ("was V-ing") ONLY**: **`بُو` + INFINITIVE (`-ک`)** (e.g., `سمیر بُو څېک` "Sameer **was** going"). **CRITICAL: NEVER use `بُو + infinitive` for present tense, and NEVER write `بُو <VN -tsən> هۀ`!**
 - **Future**: **`سُو` + FINITE PRESENT STEM** (`از سُو څوم`, `ماخ سُو مشوره کيېن`). **Future Possible**: `سُو` + INFINITIVE (`سمیر سُو څېک` "might be going").
 - **Passive / Impersonal Present**: `بُو` + INFINITIVE + `سَۀ` (`بُو غوېک سَۀ` "is said"). **Ability**: `بُو` + INFINITIVE + `اېنچی / اېنچِم` (`څېک نک اېنچی` "cannot go").
 - **Negation vs Prohibitive**: Declarative "not" = **`نَک`** (`نک هۀ`, `بُو نک سَۀ`, `نک دوک`). Prohibitive "Don't!" = **`مک`** + **Imperative/Subjunctive** (`مک کوئ`, `مک غوس`, `مک دون`, `مکا`, `ستِړمک بيې`).
@@ -354,12 +362,18 @@ CORE_FUNCTION_WORD_MATRIX = """## Module 0: VERIFIED KANIGURAM ORMURI GRAMMAR, C
 - **GRAZE (`پېک`)**: Pres 3SG **`پَوی`** | Past/Inf `پېک` | VN `پېڅن`
 - **HOLD/TAKE**: Imp `نس` (hold/take), `وُر` (pick up) | Past `نوک` (caught/held), `ګاسک` (took away, Pl `ګاسکِن`)
 - **HIT/BEAT**: Pres 1SG `دېم`, 2SG `دی`, 3SG `دَۀ`, 1PL `ديېن`, 2PL `دَئ`, 3PL `دېن` | Imp `دون` / `ځن` | Past `ځوک` (F `ځک`)
+- **KILL (`وݫیوک`)**: Imp **`وَزن` / `وزنه`** (NEVER invent `وݫیون`!) | Past M `وݫیوک`, F `وزُک`
 
-### 5. Split Ergativity, Word Order & Noun Plurals
-- **Ergative Past Transitive Clitics**: 1SG `-م` (`په خؤیم دوک`), 2SG `-ت` (`په خؤیٔت دوک`), 3SG **`وه / وې`** (`ا کره وه پُورۀ دوک`, `او وې سِر کر دوک`) or **`ال / ل`** after a named/definite subject (`ا پُس ال سۀ ګِلک نوک`, `خاجان ال غوېکِن`), **1PL/2PL/3PL `ن / -ن`** (NEVER `ال` for plural agents `ائ`! e.g. `ته رئ پِشتِنئ ن بُو داکِن`). Verb agrees in Gender & Number with the **DIRECT OBJECT**.
-- **2nd-Position `بُو`/`سُو`**: In multi-word clauses, place `بُو`/`سُو` early right after the subject/topic (`از بُو ترمُن مرزا ګیرَډ شور کی څوم`, `غراس پُس بُو پون زر ګَلا`) — not stranded at clause end.
-- **Genitive Noun Phrase Order**: ALWAYS pre-nominal **`ته [Possessor] ا [Possessed]`** (`ته سپچی ا غپؤ` "barking of dogs", `ته وک سۀ بامبيے`, `ته مَټ ا وک`) — NEVER English post-nominal `X ته Y`.
-- **Bare Locatives & Purpose Clauses**: Bare locatives take direct postpositions (`مَټ نر` in the pitcher, `پون زر` on the roof, `دېوال زر` on the wall, `شور کی` to town, `الماريے ځېمه` under the cupboard — NEVER Pashto `لاندې`!). Purpose `پاره` takes **`ته [Verbal Noun in -ؤ / -څن] پاره`** (`ته بچکؤ پاره`, `ته غونؤ پاره`, `ته خوراک پاره` — NEVER infinitive `-ک`!).
+### 5. Split Ergativity, Word Order, Noun Plurals & Meaning Fidelity
+- **Ergative Past Transitive Clitics**: 1SG `-م` (`په خؤیم دوک`), 2SG `-ت` (`په خؤیٔت دوک`), 3SG **`وه / وې`** (`ا کره وه پُورۀ دوک`, `او وې سِر کر دوک`) or **`ال / ل`** after a named/definite subject (`خاجان ال غوېکِن`), **1PL/2PL/3PL `ن / -ن`** (NEVER `ال` for plural agents `ائ`! e.g. `ته رئ پِشتِنئ ن بُو داکِن`). Verb agrees in Gender & Number with the **DIRECT OBJECT**.
+- **2nd-Position `بُو`/`سُو`**: In multi-word clauses, place `بُو`/`سُو` early right after the subject/topic (`تیوس بئ، ماخ بُو څېن`, `انګرېز بُو څوا نک`, `نر نره بُو برُشوی`) — not stranded at clause end.
+- **Genitive Noun Phrase Order**: ALWAYS pre-nominal **`ته [Possessor] ا [Possessed]`** (`ته سپچی ا غپؤ` "barking of dogs", `ته پُس ته ذات يې هۀ`) — NEVER English post-nominal `X ته Y`.
+- **Bare Locatives & Purpose Clauses**: Use attested locatives directly (`نر نره بُو برُشوی` "inside the house", `مِزدِک نرم` "I am in the mosque", `ا سپاهئنی ترمُن ځېمه یِن` "the soldiers are under me" — NEVER Pashto `لاندې`!). Purpose `پاره` takes **`ته [Verbal Noun in -ؤ / -څن] پاره`** (`ته بچکؤ پاره`, `ته غونؤ پاره`, `ته خوراک پاره` — NEVER infinitive `-ک`!).
+- **Particles, Nouns-vs-Verbs & Meaning Fidelity**:
+  * **Indefinite "a/one" = `سۀ`** (attested: `سۀ ګُځ پيشتِنه کی ر زوک بيوکم`). **`يې` is a topic/focus/copular particle, NEVER "a"** (attested: `سمیر يې سِر سړئ هۀ`, `ا پُس يې اُن ݭېخه هۀ`).
+  * **Nouns (POS N) and verbal nouns (POS VN, `-ؤ` / `-څن`) are NEVER finite verbs.** Use them as objects of a light verb (`... کوی`, `... داک`) or adverbially with `په` (attested: `پا يي وطن نر په خاپوړيې شرک يېن` "we roamed crawling in that land").
+  * **"Inside the house" (static location) = bare `نر نره`** (attested: `نر نره بُو برُشوی`), NEVER `ته نر نره`. **"To home / homeward" (destination with `زوک`/`څېک`) = `نر کی`** (attested: `بيـې ل زوکم نر کی` "I came home").
+  * **Meaning fidelity**: A word means only what its lexicon gloss says — never stretch it (`ګُرکَئ` = goat kid only, whereas kitten is `پُس` / `زری پُس`; `مَټ` = water pitcher, whereas cup is `پیالۀ` and large eating bowl is `تهال`).
 - **Noun Plurals (Primer 2 p.24-35)**: Regular consonant `+ ی` (`نری`, `دېولی`, `ګپی`); `-ک/-که` -> `-چی` (`سپچی`, `وچی`, `ګِلچی`, `کُولچی`); `-س` -> `-ݭی` (`ګݭی`, `غرېݭی`, `غؤݭی`); `-ۀ` -> `-ي` (`مَرَکي`, except `ځرکۀ` -> `ځېلی`).
 - **Interrogatives & Greetings**: `څۀ` (what), `کوک` (who), `کان` (when), `ګُده / کؤڅ` (where), `څال / څخل` (how), `کيې` (why). Attested greetings: `ستِړمک بيې، په خېر سره!`, `څال هې؟ ا طبیعتت څخل هۀ؟`, `په خوئ جِںجړيې څخل هې؟`, `جم جوړ هې؟`, reply `سِرم، شکر هۀ!`.
 """
@@ -382,7 +396,7 @@ CORE_SEED_HEADWORDS: List[str] = [
     'بیوک', 'ݭیوک', 'دَری', 'دېری', 'زوک', 'زاک', 'زا', 'زوم', 'څېک', 'څوم', 'څَوا', 'چیو',
     'وَر', 'ولک', 'دوک', 'داک', 'کَۀ', 'ديېک', 'توتک', 'تتک', 'ترون',
     'ڒیوک', 'ڒُوک', 'ڒۀ ره', 'خرون', 'غؤس', 'غوېڅن', 'ژغيېک', 'خؤرېک', 'امَر',
-    'نئ', 'نستک', 'نوون', 'نوستک', 'نواسک', 'ګَلا', 'پَوی', 'دُسيېک', 'اېنچيېک', 'څِرېک',
+    'نئ', 'نستک', 'نوون', 'نوستک', 'نواسک', 'ګَلا', 'پَوی', 'دُسيېک', 'اېنچيېک', 'څِرېک', 'وَزن', 'وزنه', 'وݫیوک',
     # High-Frequency Adjectives, Greetings & Language
     'څاک', 'سِر', 'غراس', 'صفا', 'ټینګ', 'خواڒه', 'ورمَړو', 'زبان',
     'تاپاک', 'جم جوړ', 'هرکیلَئ', 'پخېرسرَئ', 'په خېر سره', 'څخل، څال', 'جِںجړيې',

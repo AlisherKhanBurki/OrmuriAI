@@ -1,20 +1,20 @@
 /**
- * Ormuri AI — Service Worker (v2.0)
+ * Ormuri AI — Service Worker (v3.0)
  * Enables Progressive Web App (PWA) offline capability, fast startup, and app caching.
  */
 
-const CACHE_NAME = 'ormuri-ai-pwa-v2.1';
+const CACHE_NAME = 'ormuri-ai-pwa-v3.0';
 
 // Core assets to pre-cache on install
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
-  '/style.css?v=5.2',
-  '/app.js?v=5.3',
-  '/corpus_data.js?v=4.0',
-  '/manifest.json',
-  '/favicon.svg',
-  '/favicon.ico',
+  '/style.css?v=6.0',
+  '/i18n.js?v=6.0',
+  '/app.js?v=6.0',
+  '/manifest.json?v=3',
+  '/favicon.svg?v=2',
+  '/favicon.ico?v=2',
   '/brand-logo.svg',
   '/icon-192.png',
   '/icon-512.png',
@@ -66,7 +66,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 2. Generation API: Always Network-Only
-  if (url.pathname.startsWith('/api/generate')) {
+  if (request.url.includes('/api/generate')) {
     event.respondWith(
       fetch(request).catch(() => {
         return new Response(
@@ -81,8 +81,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Status and Lexicon APIs: Network-first with cache fallback
-  if (url.pathname.startsWith('/api/status') || url.pathname.startsWith('/api/lexicon')) {
+  // 3. Dictionary, grammar and library: Network-first with cache fallback
+  if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request).then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {

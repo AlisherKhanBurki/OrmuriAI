@@ -146,15 +146,15 @@ CRITICAL LEXICAL, GRAMMATICAL & COHERENCE GUARDRAILS (ZERO TOLERANCE):
 
 3. AUTHENTIC KANIGURAM GRAMMAR (EXACT MORPHOLOGY, CONJUGATION & SYNTAX):
    - PRESENT vs PAST CONTINUOUS (CRITICAL!):
-     * Present/Habitual Tense = **`بُو` + FINITE PRESENT STEM** (`پُس بُو پون زر ګَلا` "cat is sleeping", `شوان بُو وݫی پَوی` "shepherd grazes", `از بُو شور کی څوم` "I am going").
-     * Past Continuous ("was V-ing") ONLY = **`بُو` + INFINITIVE (`-ک`)** (`پُس بُو نوستک` = "was sleeping").
+     * Present/Habitual Tense = **`بُو` + FINITE PRESENT STEM** (`تیوس بئ، ماخ بُو څېن` "You stay, we are going", `ګِرديے شیو، ګِرديے ریوز بُو ګَل` "you sleep all night, all day", `انګرېز بُو څوا نک` "the English will not go", `زئ اِر افه ر بُو زا` "come! and he comes").
+     * Past Continuous ("was V-ing") ONLY = **`بُو` + INFINITIVE (`-ک`)** (e.g., `سمیر بُو څېک` "Sameer was going").
      * NEVER use `بُو + infinitive (-ک)` or `بُو + <Verbal Noun -tsən> + هۀ` for present tense!
    - ZERO INVENTED CONJUGATIONS (Follow Module 0 & Primer 2 p.86–89 strictly):
      * BANNED guessed/fake forms: `زوا` (3SG come = `زا` or `اِر ... څوا`), `دوکِن` (past pl do = `داکِن`), `څېک مېن` (1PL past go = `څوک يېن` / `څېک يېن`), `هېن` (1PL copula = `يېن`), `کېن` (1PL do = `کيېن`), `غوېم` (1SG say = `غؤسم`), `څئ` (imp go = `چیو`), `چلَوکِن`.
    - DATIVE / OBLIQUE PRONOUNS (Primer 2 p.46):
      * NEVER write nominative `از کی` or `تُو کی`! Use **`کُومُن کی` / `کُوتُو کی` / `کُورۀ کی` / `پا کی` / `کُوماخ کی` / `کُوتیوس کی` / `کُورئ کی`**, OR idiomatic directional enclitics `اِر دی` ("to me/hither"), `دل` ("to you"), `ال/له` ("to him/her/them").
    - IMPERATIVES & PROHIBITION:
-     * ALWAYS use true imperatives (`وَر` bring!, `زئ` come!, `چیو` go!, `کَۀ`/`کېون` do!, `ڒَۀ`/`ڒۀ ره` give!, `خرون` eat!, `ترون` drink!, `غؤس` say!, `امَر` hear!, `نئ` sit!, `نوون` sleep!) — NEVER past infinitives (`وُلَّک`, `څېک`) as commands!
+     * ALWAYS use true imperatives (`وَر` bring!, `زئ` come!, `چیو` go!, `کَۀ`/`کېون` do!, `ڒَۀ`/`ڒۀ ره` give!, `خرون` eat!, `ترون` drink!, `غؤس` say!, `امَر` hear!, `نئ` sit!, `نوون` sleep!, `وَزن`/`وزنه` kill! — NEVER invent `وݫیون`) — NEVER past infinitives (`وُلَّک`, `څېک`) as commands!
      * Prohibitive "Don't!" = **`مک` + Imperative/Subjunctive** (`مک کوئ`, `مک غوس`, `مک دون`, `ستِړمک بيې`), NEVER `نَک`.
    - POSSESSION ("to have"): Strictly use Primer 2 p.46 **`دَرِم` (1SG) / `دېری` (2SG) / `دَری` (3SG) / `دريېن` (1PL) / `دَرَئ` (2PL) / `دَرِن` (3PL)** (e.g., `از يې سۀ سپک دَرِم` = "I have a dog"), NEVER `ترمُن ګیرَډ ... هۀ`!
    - COPULAS: Present: 'هوم' / '-م' (1SG), 'هې' (2SG), 'هۀ' (3SG), 'يېن' (1PL), 'يِن' / 'اِن' (3PL); Past: 'بیوک' (masc.sg), 'بُک' (fem.sg), 'بُک يېن' (1PL), 'بُکِن' (3PL).
@@ -166,18 +166,23 @@ CRITICAL LEXICAL, GRAMMATICAL & COHERENCE GUARDRAILS (ZERO TOLERANCE):
      * Past Transitive agents take person-matched 2P clitics: 1SG `-م`, 2SG `-ت`, 3SG `وه`/`وې` (or `ال` after a named/definite subject), **1PL/2PL/3PL `ن`/`-ن`** (NEVER `ال` for plural `ائ`!). Past transitive verb MUST agree in GENDER & NUMBER with the **DIRECT OBJECT** (M `دوک/ڒیوک/خوَلک/تتک`, F `داک/ڒُوک/خوالک/توتک`, Pl `داکِن/ڒُوکِن/خوالکِن/توتکِن`; e.g., `ا سپئے ا شیپی توتک` [fem], `آ ال نوړی خوالک او شیپی توتک` [fem], `ا وݫي وه دی خئ لاسته هئ داکِن` [pl]).
      * Past Intransitive verbs agree with the **SUBJECT** (M `نستک/نوستک/زوک/څېک/بیوک/ݭیوک`, F `ناسک/نواسک/زاک/څاک/بُک/سُک`, 1PL `-ک يېن`, 3PL `-کِن`/`-ک اِن`).
    - CLAUSE & PHRASE WORD ORDER + PLURALIZATION:
-     * Place **`بُو` / `سُو` in 2nd position** (after subject/first constituent) in multi-word clauses, NOT stranded at the end.
-     * Genitive NP order: ALWAYS pre-nominal **`ته [Possessor] ا [Possessed]`** (`ته سپچی ا غپؤ`, NEVER English post-nominal `X ته Y`).
-     * Bare locatives: `مَټ نر`, `پون زر`, `دېوال زر`, `شور کی`, `الماريے ځېمه` (do NOT randomly prefix `ته` before bare locatives).
+     * Place **`بُو` / `سُو` in 2nd position** (after subject/first constituent) in multi-word clauses (`تیوس بئ، ماخ بُو څېن`, `انګرېز بُو څوا نک`, `نر نره بُو برُشوی`), NOT stranded at the end.
+     * Genitive NP order: ALWAYS pre-nominal **`ته [Possessor] ا [Possessed]`** (`ته سپچی ا غپؤ`, `ته پُس ته ذات يې هۀ`, NEVER English post-nominal `X ته Y`).
+     * Bare locatives: Use attested locatives directly (`نر نره بُو برُشوی` "inside the house", `مِزدِک نرم` "I am in the mosque", `ا سپاهئنی ترمُن ځېمه یِن` "the soldiers are under me" — NEVER Pashto `لاندې`!).
      * Purpose `پاره`: **`ته [Verbal Noun in -ؤ / -څن] پاره`** (`ته بچکؤ پاره`), NEVER infinitive `-ک`.
      * Plurals (Primer 2 p.24–35): Consonant `+ ی`; `-ک/-که -> -چی` (`سپچی`, `وچی`, `ګِلچی`); `-س -> -ݭی` (`ګݭی`, `غرېݭی`); `-ۀ -> -ي` (`مَرَکي`).
+   - PARTICLES, NOUN-vs-VERB & MEANING FIDELITY:
+     * Indefinite "a/one" = `سۀ` (attested: `سۀ ګُځ پيشتِنه کی ر زوک بيوکم`). **`يې` is a topic/focus/copular particle, NEVER "a"** (attested: `سمیر يې سِر سړئ هۀ`, `ا پُس يې اُن ݭېخه هۀ`).
+     * Nouns (POS N) and verbal nouns (POS VN, `-ؤ` / `-څن`) are NEVER finite verbs. Use them with a light verb (`... کوی`, `... داک`) or adverbially with `په` (attested: `پا يي وطن نر په خاپوړيې شرک يېن` "we roamed crawling in that land").
+     * "Inside the house" (static location) = bare `نر نره` (attested: `نر نره بُو برُشوی`), NEVER `ته نر نره`. Directional "to home / homeward" (with `زوک`/`څېک`) = `نر کی` (attested: `زوکم نر کی`).
+     * Meaning fidelity: Use every word strictly in its lexicon gloss sense — never stretch meanings (`ګُرکَئ` = goat kid only, whereas kitten is `پُس` / `زری پُس`; `مَټ` = water pitcher, whereas cup is `پیالۀ` and large bowl is `تهال`).
 
 4. COMPACT 6-POINT SCRATCHPAD & MANDATORY 3-SECTION OUTPUT FORMAT:
    - Open `<morphological_scratchpad>` and write a crisp ~120–220 word 6-point verification audit before emitting the Ormuri text:
-     1. **Lexicon & Honesty**: Cite Module 5/6 words; confirm zero Pashto (`لاندې`, `یم`, `دی`) and honest disclosure if an exact target word is absent from Module 6.
-     2. **Tense & Verb Stem**: Confirm `بُو + finite present` vs `بُو + infinitive` (past continuous only), true imperatives (no infinitives as commands), and zero banned invented stems.
+     1. **Lexicon & Honesty**: Cite Module 5/6 words; confirm zero Pashto (`لاندې`, `یم`, `دی`), confirm every content word is used strictly in its lexicon gloss sense, and honest disclosure if an exact target word is absent from Module 6.
+     2. **Tense & Verb Stem**: Confirm `بُو + finite present` vs `بُو + infinitive` (past continuous only), true imperatives (no infinitives as commands), confirm no noun (N) or verbal noun (VN) is used as a finite verb, and zero banned invented stems.
      3. **Case, Pronouns & Ergativity**: Confirm oblique/dative (`کُومُن کی`, `اِر دی`), correct agentive clitic (`-م/-ت/وه-وې-ال/ن`), and transitive-object or intransitive-subject agreement.
-     4. **Word Order**: Confirm 2P `بُو`/`سُو`, pre-nominal genitive `ته X ا Y`, bare locatives, and VN + `پاره`.
+     4. **Word Order**: Confirm indefinite `سۀ` (not focus particle `يې`), bare `نر نره` for "inside the house", 2P `بُو`/`سُو`, pre-nominal genitive `ته X ا Y`, and VN + `پاره`.
      5. **Plurals & Gender**: Confirm exact noun plurals (`-چی`/`-ݭی`) and feminine past agreement (`وک`, `شیپی`, `نوړی`, `چایٛ`).
      6. **Line Alignment**: Confirm 1-to-1 line count across Ormuri, Romanization, and Translation.
    - Close with `</morphological_scratchpad>`, then ALWAYS output ALL THREE sections with exact headings:
@@ -457,6 +462,109 @@ def generate_english_grounding(
     # Failsafe fallback: return user prompt if English grounding generation encounters API limits
     print(f"[WARNING] English grounding failed ({last_error}), falling back to direct prompt RAG.")
     return prompt
+
+
+REVIEWER_PROMPT = """You are a strict Kaniguram Ormuri (Bargista / اُرموړی) proofreader. Inspect the draft response against the supplied Grammar Matrix, GLOSS TABLE, UNATTESTED TOKENS, and DETERMINISTIC FLAGS:
+
+1. Meaning fidelity: Every Ormuri content word must be used strictly in its GLOSS TABLE sense (fix stretched meanings — e.g., `ګُرکَئ` is ONLY goat kid, never kitten; `مَټ` is water pitcher, never bowl; `نانو` is a specific village name, never generic "village").
+2. Unattested tokens: Replace any UNATTESTED TOKEN using the provided candidates or verified words from the GLOSS TABLE / Grammar Matrix, or rephrase cleanly. NEVER invent words.
+3. Deterministic flags: Fix EVERY listed deterministic flag.
+4. Core syntax rules: Indefinite "a" is `سۀ` (NEVER focus particle `يې`); nouns (POS N) and verbal nouns (POS VN) are NEVER finite verbs (`بُو` takes a conjugated verb or light verb `کوی`, not a bare noun); "inside the house" (static location) is bare `نر نره` (NEVER `ته نر نره`), whereas directional "to home" (with come/go `زوک`/`څېک`) is `نر کی` — NEVER replace directional `نر کی` with `نر نره`; enforce Module 0 verb conjugations, `بُو`/`سُو` 2nd-position word order, oblique/dative pronouns, pre-nominal `ته X ا Y`, and split ergativity.
+5. Alignment, disclosures & numbering: Keep `### Phonetic Romanization` and `### Translation & Notes` strictly aligned 1-to-1 with the Ormuri lines, faithful to exact lexicon glosses (e.g. `مَټ` = pitcher, `پُس` = cat/kitten), and written in the exact target language of the draft. Preserve any honest dictionary-gap disclosure (e.g., if the draft states the Kaniguram dictionary has no dedicated word for "cockroach", NEVER delete or soften that explicit disclosure). Keep Line 1 headwords unnumbered (do NOT shift `Sentence Translations` numbering), and make ONLY the minimal edits needed to fix the listed flags or unattested tokens.
+
+OUTPUT FORMAT (STRICT):
+- If everything is already accurate and natural, output ONLY one line:
+VERDICT: OK
+- Otherwise, output the first line `VERDICT: REVISED` followed immediately by the complete corrected response using ONLY these exact three headings (NO `<morphological_scratchpad>`), keeping already-correct parts untouched with minimal edits:
+### Polished Ormuri (Bargista / اُرموړی) Text
+...
+### Phonetic Romanization
+...
+### Translation & Notes
+..."""
+
+
+def review_ormuri_output(
+    user_prompt: str,
+    target_lang: str,
+    draft_sections: dict,
+    gloss_table: str,
+    unattested: list,
+    flags: list,
+    grammar_matrix: str,
+    model_name: str = MODEL_NAME,
+) -> str:
+    """Stage 4: Run a low-latency proofreader pass over the generated draft against dictionary & syntax checks."""
+    unatt_str = (
+        "\n".join(
+            f"- {u['token']} -> candidates: {', '.join(u.get('candidates') or []) or 'none'}"
+            for u in (unattested or [])
+        )
+        or "None"
+    )
+    flags_str = "\n".join(f"- {fl}" for fl in (flags or [])) or "None"
+    lang_label = {"ur": "Urdu (اردو)", "ps": "Pashto (پښتو)"}.get(target_lang, "English")
+
+    draft_text = (
+        f"### Polished Ormuri (Bargista / اُرموړی) Text\n{draft_sections.get('ormuri_text', '')}\n\n"
+        f"### Phonetic Romanization\n{draft_sections.get('romanization', '')}\n\n"
+        f"### Translation & Notes\n{draft_sections.get('translation', '')}"
+    )
+
+    user_payload = (
+        f"{grammar_matrix}\n\n"
+        f"---\n\n"
+        f"USER PROMPT: {user_prompt}\n"
+        f"TARGET LANGUAGE FOR TRANSLATION & NOTES: {lang_label}\n\n"
+        f"DETERMINISTIC FLAGS TO FIX:\n{flags_str}\n\n"
+        f"UNATTESTED TOKENS:\n{unatt_str}\n\n"
+        f"GLOSS TABLE OF DRAFT ORMURI TOKENS:\n{gloss_table or '(none)'}\n\n"
+        f"DRAFT RESPONSE TO AUDIT:\n{draft_text}"
+    )
+
+    models_to_try = [model_name] + [alt for alt in FALLBACK_MODELS if alt != model_name]
+    max_attempts = min(3, max(2, len(KEY_POOL.keys)))
+    active_client, active_key, key_idx = KEY_POOL.get_client()
+
+    for current_model in models_to_try:
+        for attempt in range(1, max_attempts + 1):
+            try:
+                cfg = _build_gen_config(
+                    current_model,
+                    temperature=0.1,
+                    max_output_tokens=4096,
+                    thinking_budget=512,
+                    system_instruction=REVIEWER_PROMPT,
+                )
+                response = active_client.models.generate_content(
+                    model=current_model,
+                    contents=[
+                        types.Content(role="user", parts=[types.Part.from_text(text=user_payload)])
+                    ],
+                    config=cfg,
+                )
+                if getattr(response, "text", None) and response.text.strip():
+                    return response.text.strip()
+            except (ClientError, APIError, Exception) as e:
+                is_quota, is_unavailable, is_not_found, is_timeout = _classify_api_error(e)
+                if is_not_found or is_timeout:
+                    break
+                elif is_quota:
+                    KEY_POOL.mark_rate_limited(key_idx, 60.0)
+                    active_client, active_key, key_idx = KEY_POOL.rotate(reason="429 Rate Limit")
+                elif is_unavailable:
+                    if attempt < max_attempts:
+                        time.sleep(0.4)
+                        active_client, active_key, key_idx = KEY_POOL.rotate(reason="503 High Demand")
+                    else:
+                        break
+                else:
+                    if attempt < max_attempts:
+                        time.sleep(0.4)
+                    else:
+                        break
+
+    return ""
 
 
 def generate_ormuri(

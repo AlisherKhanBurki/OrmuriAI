@@ -1,2107 +1,455 @@
-/**
- * Ormuri AI Playground — Client Application Logic (v3.2)
- * Full 4-Language Multilingual System: English, Urdu, Pashto, Ormuri (Bargista)
- */
-
-const LANG_META = {
-  en: { name: 'English', native: 'English', flag: '🇬🇧', dir: 'ltr' },
-  ur: { name: 'اردو', native: 'اردو', flag: '🇵🇰', dir: 'rtl' },
-  ps: { name: 'پښتو', native: 'پښتو', flag: '☀️', dir: 'rtl' }
+"use strict";
+/* Ormuri AI interface: five sections behind the URL hash, no framework. */
+const $ = (s, el = document) => el.querySelector(s);
+const main = $("#main"), root = document.documentElement;
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+let lang = "en";
+try { lang = localStorage.getItem("ormuri_app_lang") || "en"; } catch { /* private mode */ }
+if (!["en", "ur", "ps"].includes(lang)) lang = "en";
+const LI = { en: 0, ur: 1, ps: 2 };
+const t = (k, v = {}) => ((TEXT[k] || [k])[LI[lang]] || (TEXT[k] || [k])[0] || k).replace(/\{(\w)\}/g, (_, x) => v[x] ?? "");
+const num = (n) => Number(n).toLocaleString("en-US");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* In English prose, set runs of Arabic script in the Ormuri face */
+const prose = (s) => lang === "en" ? esc(s).replace(/[\u0600-\u06ff\u0750-\u077f]+(?:[\s\u200c]+[\u0600-\u06ff\u0750-\u077f]+)*/g, (m) => `<bdi class="or" lang="oru">${m}</bdi>`).replace(/[«»]/g, "") : esc(s).replace(/«([^»]*)»/g, '<bdi class="or" lang="oru"><b>$1</b></bdi>');
+const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  ask: icon('<path d="M4 5h16v11H9l-5 4z"/>'), dictionary: icon('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>'),
+  grammar: icon('<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'), check: icon('<path d="M4 12.5l5 5L20 6.5"/>'), library: icon('<path d="M5 4v16M9 4v16M13 4.5l5 15.5"/>'),
+  keyboard: icon('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8"/>'), copy: icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
+  share: icon('<path d="M12 15V4M8 7.5 12 4l4 3.5M5 13v6h14v-6"/>'), theme: icon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>'), warn: icon('<path d="M12 4 3 20h18zM12 10v4.5M12 17.3v.01"/>'),
 };
 
-const TRANSLATIONS = {
-  en: {
-    brand_subtitle: 'Endangered Language Generative Engine & Linguistic Playground',
-    btn_lexicon: 'Dictionary',
-    btn_lexicon_count: '(6,657 Words)',
-    btn_corpus: 'Corpus Archive',
-    btn_grammar: 'Grammar Cheat Sheet',
-    tab_corpus: 'Library',
-    badge_corpus_count: '10 Books',
-    corpus_banner_title: '10 Historical Ormuri Books & Literature Archive',
-    corpus_banner_desc: 'Browse original historical manuscripts, folk stories, and linguistic texts of Kaniguram Ormuri (Bargista). Select any book below to read or search.',
-    btn_support: 'Support',
-    btn_support_extra: ' Cause',
-    btn_header_menu: 'Explore',
-    header_menu_title: 'Linguistic Resources',
-    dict_menu_desc: 'Full Ormuri lexicon lookup with IPA & POS',
-    corpus_menu_desc: 'Primary historical manuscripts & folk tales',
-    grammar_menu_desc: 'Split-ergativity, clitics & inflection tables',
-    support_menu_desc: 'Support cloud & AI server preservation costs',
-    support_tag: 'Preservation',
-    vk_space: 'Space',
-    vk_backspace: 'Backspace',
-    vk_enter: 'Enter',
-    btn_install_app: 'Install App',
-    prompt_title: 'Ask Ormuri AI',
-    mode_label: 'Mode:',
-    mode_menu_title: 'Formulation Modes',
-    mode_qa_general: 'General Q/A Assistant',
-    mode_qa_general_desc: 'Answers any question you ask: linguistic, factual, historical, cultural, or conversational with expert depth.',
-    mode_teach: 'Teach Ormuri',
-    mode_teach_desc: 'Structured educational lessons, target vocabulary, grammar rules, dialogues, and practice drills.',
-    mode_qa_context: 'Corpus & Historical Q/A',
-    mode_qa_context_desc: 'Queries answered strictly based on primary historical manuscripts, Grierson texts, and dictionary records.',
-    mode_story: 'Folk Story',
-    mode_story_desc: 'Composes rich traditional folk narratives, tales of elders, and ancient legends in authentic Ormuri.',
-    mode_dialogue: 'Everyday Dialogue',
-    mode_dialogue_desc: 'Natural conversational exchanges and daily life dialogues between native Ormuri speakers.',
-    mode_ergativity: 'Ergativity Test',
-    mode_ergativity_desc: 'Syntactic testing, verifying split-ergativity rules, past transitive verbal agreement, and 2P clitics.',
-    badge_default: 'Default',
-    mode_qa: 'Q/A (Ask Anything)',
-    chips_label: 'Quick Scenarios:',
-    prompt_placeholder: "Ask any question about Ormuri linguistics, vocabulary, or texts, or request a lesson...\nE.g., 'What is the word for water in Ormuri and how is it used?' or 'Teach me basic greetings in Ormuri.'",
-    btn_advanced: 'Advanced',
-    btn_clear: 'Clear',
-    btn_generate: 'Generate Ormuri',
-    output_title: 'Ormuri Response',
-    tab_rendered: 'Answer',
-    tab_scratchpad: 'Grammar & Rules',
-    tab_scratchpad_badge: '✓ Verified',
-    raw_section_title: 'View Raw Markdown',
-    raw_dedup_badge: 'De-duplicated',
-    placeholder_title: 'Ready to Translate & Explore',
-    placeholder_text: 'Type a question or sentence on the left, or pick one of the quick examples to generate authentic Ormuri with pronunciation and grammar.',
-    loading_title: 'Generating Authentic Ormuri...',
-    loading_text: 'Checking grammar rules and verifying dictionary words...',
-    elapsed_label: 'Elapsed:',
-    card_ormuri_tag: 'اُرموړی رسم الخط (Bargista Script)',
-    card_phonetic_tag: 'Pronunciation Guide (Roman / IPA)',
-    card_trans_tag: 'Translation & Notes',
-    btn_copy: 'Copy',
-    scratchpad_banner_title: 'Grammar Rules & Structure Verified',
-    scratchpad_banner_text: 'Every sentence has been checked for correct verb agreement, sentence structure, and authentic Ormuri words (zero Pashto substitutions).',
-    footer_mission_title: '🏛️ Preservation Mission',
-    footer_mission_text: 'Ormuri is critically endangered. Support cloud & API costs to keep this heritage AI engine active.',
-    footer_btn_copy: 'Copy Account',
-    drawer_title: 'Ormuri Dictionary Explorer',
-    search_placeholder: 'Search 6,657 words (Ormuri, English, Urdu, IPA)...',
-    pos_all: 'All',
-    pos_n: 'Nouns',
-    pos_v: 'Verbs',
-    pos_adj: 'Adjectives',
-    pos_adv: 'Adverbs',
-    pos_prn: 'Pronouns/Clitics',
-    btn_load_all: 'Load All Words',
-    grammar_title: '📐 Ormuri Generative Grammar Cheat Sheet',
-    support_title: 'Support Ormuri (Bargista) AI Preservation',
-    alert_no_prompt: 'Please type or select a prompt first.',
-    copied_toast: 'Copied to clipboard! ✓',
-    ormuri_copied_toast: 'Ormuri text copied! ✓',
-    account_copied_toast: 'Account details copied: PK62ASCM0001143230003241 (ALI SHER KHAN BURKI) ✓',
-    word_inserted: 'Inserted into prompt!',
-    btn_keyboard: '⌨️ Virtual Keyboard'
-  },
-  ur: {
-    brand_subtitle: 'نایاب تاریخی زبان کا جنریٹو انجن اور لسانی تجربہ گاہ',
-    btn_lexicon: 'ڈکشنری / لغت',
-    btn_lexicon_count: '(6,657 الفاظ)',
-    btn_corpus: 'متنی ذخیرہ (Corpus)',
-    btn_grammar: 'قواعدی رہنمائی',
-    tab_corpus: 'کتب خانہ',
-    badge_corpus_count: '10 کتب',
-    corpus_banner_title: '10 تاریخی ارموڑی کتب و متون',
-    corpus_banner_desc: 'کانیگرم ارموڑی (بارګِسته) کے اصل تاریخی متون۔ منتخب کتاب پڑھنے یا تلاش کرنے کے لیے نیچے دیے گئے ٹیبز پر کلک کریں۔',
-    btn_support: 'مالی تعاون',
-    btn_support_extra: ' کریں',
-    btn_header_menu: 'وسائل',
-    header_menu_title: 'لسانی ذخائر اور کتب',
-    dict_menu_desc: '6,657 ارموڑی الفاظ، تلفظ اور گرامر',
-    corpus_menu_desc: '10 بنیادی کتب اور تاریخی متنی ذخیرہ',
-    grammar_menu_desc: 'ارګیٹیویٹی اور قواعدی چارٹس',
-    support_menu_desc: 'کلاؤڈ اور لسانی تحفظ کے لیے مالی تعاون',
-    support_tag: 'ورثہ',
-    vk_space: 'فاصلہ (Space)',
-    vk_backspace: 'ړنګول',
-    vk_enter: 'نوی سطر',
-    btn_install_app: 'ایپ انسٹال کریں',
-    prompt_title: 'اورموڑی اے آئی سے پوچھیں',
-    mode_label: 'موڈ:',
-    mode_menu_title: 'پرامپٹ فارمولیشن موڈز',
-    mode_qa_general: 'عمومی سوال و جواب (AI اسسٹنٹ)',
-    mode_qa_general_desc: 'کسی بھی سوال کا بہترین اور جامع ترین جواب: لسانیات، معلومات، تاریخ، ثقافت یا عمومی گفتگو۔',
-    mode_teach: 'ارموڑی زبان سیکھیں',
-    mode_teach_desc: 'مربوط تعلیمی اسباق، مطلوبہ الفاظ، قواعد، روزمرہ مکالمے اور مشقیں۔',
-    mode_qa_context: 'تاریخی متون اور کتب پر مبنی Q/A',
-    mode_qa_context_desc: 'ارموڑی کے 10 بنیادی تاریخی متون، گریئرسن کے مواد اور مستند لغت پر مبنی استفسار۔',
-    mode_story: 'لوک داستان',
-    mode_story_desc: 'کانیگرم کی روایتی لوک کہانیاں، بزرگوں کے قصے اور تاریخی روایات۔',
-    mode_dialogue: 'روزمرہ مکالمہ',
-    mode_dialogue_desc: 'اہلِ زبان کے درمیان روزمرہ زندگی کے فطری مکالمات اور گفتگو۔',
-    mode_ergativity: 'ارګیٹیویٹی ٹیسٹ',
-    mode_ergativity_desc: 'ماضی متعدی قواعد، فاعلی کلاٹکس (ال، م، ت، ل) اور مفعولی مطابقت کا کڑا لسانی امتحان۔',
-    badge_default: 'پہلے سے طے شدہ',
-    mode_qa: 'سوال و جواب (Q/A)',
-    chips_label: 'فوری نمونہ جات:',
-    prompt_placeholder: "ارموڑی زبان، گرامر، متون یا لغت کے بارے میں کوئی بھی سوال پوچھیں یا ارموڑی سیکھنے کے اسباق طلب کریں...\nمثال: 'ارموڑی میں پانی کو کیا کہتے ہیں؟' یا 'مجھے ارموڑی میں سلام اور دعائیہ کلمات سکھائیں۔'",
-    btn_advanced: 'جدید ترتیبات',
-    btn_clear: 'صاف کریں',
-    btn_generate: 'ارموڑی متن بنائیں',
-    output_title: 'ارموڑی جواب و ترجمہ',
-    tab_rendered: 'جواب',
-    tab_scratchpad: 'قواعد و گرامر',
-    tab_scratchpad_badge: '✓ تصدیق شدہ',
-    raw_section_title: 'خام مارک ڈاؤن دیکھیں',
-    raw_dedup_badge: 'غیر تکراری',
-    placeholder_title: 'ارموڑی پوچھنے کے لیے تیار',
-    placeholder_text: 'بائیں جانب سوال یا جملہ لکھیں، یا فوری نمونہ منتخب کر کے مستند ارموڑی ترجمہ اور قواعد دیکھیں۔',
-    loading_title: 'مستند ارموڑی متن تیار ہو رہا ہے...',
-    loading_text: 'قواعد کے اصولوں اور لغت کے الفاظ کی تصدیق جاری ہے...',
-    elapsed_label: 'صرف شدہ وقت:',
-    card_ormuri_tag: 'اُرموړی رسم الخط (بارګِسته)',
-    card_phonetic_tag: 'تلفظ اور رومن گائیڈ (IPA)',
-    card_trans_tag: 'اردو ترجمہ و تشریح',
-    btn_copy: 'کاپی کریں',
-    scratchpad_banner_title: 'قواعدی صحت کی تصدیق',
-    scratchpad_banner_text: 'تمام جملوں کی فاعلی و مفعولی مطابقت، صحیح املا اور اصل ارموڑی الفاظ کے مطابق مکمل تصدیق کی گئی ہے۔',
-    footer_mission_title: '🏛️ تحفظِ ورثہ مشن',
-    footer_mission_text: 'ارموڑی ایک معدوم ہوتی نایاب زبان ہے۔ کلاؤڈ اور اے پی آئی اخراجات کے لیے تعاون فرمائیں۔',
-    footer_btn_copy: 'اکاؤنٹ کاپی کریں',
-    drawer_title: 'ارموڑی جامع ڈکشنری / لغت (Dictionary)',
-    search_placeholder: 'ارموڑی، اردو، انگریزی یا تلفظ سے تلاش کریں...',
-    pos_all: 'سبھی',
-    pos_n: 'اسم (Nouns)',
-    pos_v: 'فعل (Verbs)',
-    pos_adj: 'صفت (Adjectives)',
-    pos_adv: 'متعلق فعل (Adverbs)',
-    pos_prn: 'ضمیر / کلاٹک',
-    btn_load_all: 'تمام الفاظ لوڈ کریں',
-    grammar_title: '📐 ارموڑی قواعد و نحوی رہنمائی',
-    support_title: 'ارموڑی (بارګِسته) اے آئی تحفظ کے لیے تعاون',
-    alert_no_prompt: 'براہ کرم پہلے پرامپٹ لکھیں یا منتخب کریں۔',
-    copied_toast: 'کاپی ہو گیا! ✓',
-    ormuri_copied_toast: 'ارموڑی متن کاپی ہو گیا! ✓',
-    account_copied_toast: 'اکاؤنٹ تفصیلات کاپی ہو گئیں: PK62ASCM0001143230003241 (علی شیر خان برکی) ✓',
-    word_inserted: 'لفظ پرامپٹ میں شامل کر دیا گیا!',
-    btn_keyboard: '⌨️ ورچوئل کیبورڈ'
-  },
-  ps: {
-    brand_subtitle: 'د نایابه ژبې د تولید ماشین او د ژبپوهنې ډګر',
-    btn_lexicon: 'ډکشنري / قاموس',
-    btn_lexicon_count: '(6,657 کلمې)',
-    btn_corpus: 'متني پانګه (Corpus)',
-    btn_grammar: 'د ګرامر لارښود',
-    tab_corpus: 'کتابتون',
-    badge_corpus_count: '10 کتابونه',
-    corpus_banner_title: 'د ۱۰ تاریخي کتابونو متني پانګه',
-    corpus_banner_desc: 'د کانیګرم د ارموړي (بارګِسته) اصلي تاریخي متون. د هر کتاب لوستلو لپاره لاندې ټبونو باندې کلیک وکړئ.',
-    btn_support: 'ملاتړ وکړئ',
-    btn_support_extra: ' (مرسته)',
-    btn_header_menu: 'لارښود',
-    header_menu_title: 'ژبنۍ سرچینې او متون',
-    dict_menu_desc: 'د 6,657 کلمو لغت، تلفظ او ګرامر',
-    corpus_menu_desc: 'د 10 اصلي کتابونو بشپړه متني پانګه',
-    grammar_menu_desc: 'د ارګیټیوټي او کلاټیکونو ګرامري جدولونه',
-    support_menu_desc: 'د کلاوډ او AI سرور د لګښتونو ملاتړ',
-    support_tag: 'تاریخي',
-    vk_space: 'فاصله',
-    vk_backspace: 'ړنګول',
-    vk_enter: 'نوې کرښه',
-    btn_install_app: 'ایپ انسټال کړئ',
-    prompt_title: 'له ارموړي AI څخه وپوښتئ',
-    mode_label: 'حالت:',
-    mode_menu_title: 'د پرامپټ ډولونه',
-    mode_qa_general: 'عمومي پوښتنې او ځوابونه (AI مرستیال)',
-    mode_qa_general_desc: 'د هرې پوښتنې غوره او تفصیلي ځواب: ژبپوهنه، تاریخ، کلتور، ژباړه او ورځنۍ اړیکې.',
-    mode_teach: 'ارموړي ژبه زده کړئ',
-    mode_teach_desc: 'تعلیمي درسونه، اړین لغتونه، ګرامري اصول، محاورې او عملي تمرینونه.',
-    mode_qa_context: 'د متني پانګې او تاریخ اړوند Q/A',
-    mode_qa_context_desc: 'پوښتنې چې یوازې د ارموړي د ۱۰ تاریخي کتابونو او لغتنامې پر بنسټ ځوابېږي.',
-    mode_story: 'ولسي کیسه',
-    mode_story_desc: 'د کانیګرم او ارموړي کلتور اصلي ولسي او تاریخي کیسې.',
-    mode_dialogue: 'ورځنۍ خبرې',
-    mode_dialogue_desc: 'د ارموړي ویونکو ترمنځ د ورځني ژوند طبیعي خبرې او مجلس.',
-    mode_ergativity: 'د ارګیټیوټي آزموینه',
-    mode_ergativity_desc: 'د تېرو متعدي فعلونو د ارګیټیوټي او د کلاټیکونو دقیق ګرامري ازموینه.',
-    badge_default: 'اصلي (ډیفالټ)',
-    mode_qa: 'پوښتنې او ځوابونه (Q/A)',
-    mode_teach: 'ارموړي ژبه زده کړئ',
-    mode_story: 'ولسي کیسه',
-    mode_dialogue: 'ورځنۍ خبرې',
-    mode_ergativity: 'د ارګیټیوټي آزموینه',
-    chips_label: 'سمدستي بېلګې:',
-    prompt_placeholder: "د ارموړي ژبې، ګرامر، متونو او لغتونو په اړه هره پوښتنه وپوښتئ یا د ارموړي ژبې د زده کړې غوښتنه وکړئ...\nد بېلګې په توګه: 'په ارموړي ژبه کې اوبو ته څه وايي؟' یا 'ما ته د سهار سلامونه زده کړئ.'",
-    btn_advanced: 'پرمختللي ترتیبات',
-    btn_clear: 'پاک کړئ',
-    btn_generate: 'ارموړي متن جوړ کړئ',
-    output_title: 'د ارموړي ژبې ځواب',
-    tab_rendered: 'ځواب',
-    tab_scratchpad: 'ګرامر او اصول',
-    tab_scratchpad_badge: '✓ تایید شوی',
-    raw_section_title: 'خام مارک ډاون کتل',
-    raw_dedup_badge: 'بې تکراره',
-    placeholder_title: 'پوښتنې ته چمتو دی',
-    placeholder_text: 'کیڼ لوري ته خپله پوښتنه ولیکئ، یا له اسانه بېلګو څخه یوه وټاکئ ترڅو سم ارموړي متن او ګرامر وګورئ.',
-    loading_title: 'اصلي او کره ارموړي متن جوړېږي...',
-    loading_text: 'د ګرامري اصولو او لغتونو کره کتنه روانه ده...',
-    elapsed_label: 'تېر شوی وخت:',
-    card_ormuri_tag: 'اُرموړی رسم الخط (بارګِسته)',
-    card_phonetic_tag: 'تلفظ او رومن لارښود (IPA)',
-    card_trans_tag: 'د پښتو ژباړه او تشریح',
-    btn_copy: 'کاپي کړئ',
-    scratchpad_banner_title: 'د ګرامري سموالي تصدیق',
-    scratchpad_banner_text: 'هر جمله د فعل او مفعول د سمون، زمانې او اصلي ارموړي کلمو له مخې کتل شوې ده.',
-    footer_mission_title: '🏛️ د ژبې ژغورنې ماموریت',
-    footer_mission_text: 'ارموړي یوه نایابه او تاریخي ژبه ده. د کلاوډ او سرور لګښتونو کې مرسته وکړئ.',
-    footer_btn_copy: 'اکاونټ کاپي کړئ',
-    drawer_title: 'د ارموړي ژبې قاموس / ډکشنري',
-    search_placeholder: 'په ارموړي، پښتو، اردو، انګلیسي یا فونټیک وپلټئ...',
-    pos_all: 'ټول',
-    pos_n: 'نومونه (Nouns)',
-    pos_v: 'فعلونه (Verbs)',
-    pos_adj: 'صفتونه (Adjectives)',
-    pos_adv: 'قیدونه (Adverbs)',
-    pos_prn: 'ضمائر / کلاټیک',
-    btn_load_all: 'ټول کلمات راولئ',
-    grammar_title: '📐 د ارموړي ژبې ګرامر او جدولونه',
-    support_title: 'د ارموړي (بارګِسته) ژبې له ساتنې سره مرسته',
-    alert_no_prompt: 'مهرباني وکړئ لومړی پوښتنه یا پرامپټ ولیکئ.',
-    copied_toast: 'کاپي شوه! ✓',
-    ormuri_copied_toast: 'ارموړي متن کاپي شو! ✓',
-    account_copied_toast: 'د بانکي حساب شمېره کاپي شوه: PK62ASCM0001143230003241 (علي شیر خان برکي) ✓',
-    word_inserted: 'کلمه پرامپټ ته واستول شوه!',
-    btn_keyboard: '⌨️ مجازی کیبورډ'
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const data = await r.json();
+  if (!r.ok && !data.error) throw new Error(r.status);
+  if (!r.ok) throw Object.assign(new Error(data.error), { code: data.code });
+  return data;
+}
+const errorText = (e) => e?.code === "quota" ? t("e_quota") : e?.code === "model" || e?.code === "server" ? t("e_model") : e?.code === "bad_request" ? e.message : t("e_net");
+const params = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== "" && v != null)).toString();
+
+let toastTimer;
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg; el.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const a = Object.assign(document.createElement("textarea"), { value: text });
+    document.body.append(a); a.select(); document.execCommand("copy"); a.remove();
   }
+  toast(t("copied"));
+}
+
+/* ---------- pieces shared by several sections ---------- */
+const sentence = (line) => {
+  let rest = line.ormuri, html = "";
+  line.words.forEach((w, i) => {
+    const at = rest.indexOf(w.w);
+    if (at < 0) return;
+    html += esc(rest.slice(0, at)) + `<button type="button" class="${w.kind === "unknown" ? "unknown" : ""}" data-word="${esc(JSON.stringify(w))}">${esc(w.w)}</button>`;
+    rest = rest.slice(at + w.w.length);
+  });
+  return `<p class="sentence" lang="oru">${html + esc(rest)}</p><p class="ipa">${esc(line.roman)}</p>`;
 };
-
-const CHIP_PROMPTS = {
-  en: {
-    prechaak: {
-      label: '📖 Novel Prechaak',
-      prompt: "Translate and explain in authentic Ormuri using vocabulary from the novel Prechaak: 'In the cold winter of Kaniguram, the tribal elders gathered in the council house to resolve the blood dispute.'"
-    },
-    folk: {
-      label: '🏔️ Folk Stories',
-      prompt: "Narrate a traditional Ormuri folk story about the ancient iron-smiths (اوستاکار) of Kaniguram and the heritage of Baar Pit mountain."
-    },
-    udhr: {
-      label: '🕊️ Human Rights (UDHR)',
-      prompt: "Translate into formal civic Ormuri (following the Charter of Human Rights): 'All human beings are born free and equal in dignity and rights.'"
-    },
-    proverb: {
-      label: '📜 Proverbs (1,029)',
-      prompt: "Present an authentic Ormuri proverb about hospitality (مېلمۀ) and honor (ننګ), with literal word breakdown, cultural meaning, and practical moral lesson."
-    },
-    idiom: {
-      label: '💡 Idioms (1,491)',
-      prompt: "Present an authentic Ormuri idiom about courage and steadfastness from the Ormuri Idioms collection, with word gloss and idiomatic meaning."
-    },
-    dialogue: {
-      label: '🗣️ Daily Greetings',
-      prompt: "Write a natural conversational dialogue between two Ormuri speakers meeting in the morning, greeting each other, asking about health, family, and sheep grazing."
-    },
-    ergativity: {
-      label: '⚡ Ergativity Test',
-      prompt: "Translate and linguistically explain: 'Asima took Asim to the mountain, but the boy gave the bread to his mother' (verify past transitive object agreement vs agentive clitic al)."
-    }
-  },
-  ur: {
-    prechaak: {
-      label: '📖 ناول پریچاک',
-      prompt: "ناول پریچاک کے مستند ذخیرہ الفاظ کے ساتھ ارموڑی میں ترجمہ کریں: 'کانیگرم کے سرد موسم سرما میں قبائلی عمائدین خون کے جھگڑے کو سلجھانے کے لیے بیٹھک میں جمع ہوئے۔'"
-    },
-    folk: {
-      label: '🏔️ لوک کہانیاں',
-      prompt: "کانیگرم کے قدیم لوہاروں (اوستاکار) اور بار پیٹ پہاڑ کی روایت پر ایک روایتی ارموڑی لوک کہانی بیان کریں۔"
-    },
-    udhr: {
-      label: '🕊️ انسانی حقوق (UDHR)',
-      prompt: "انسانی حقوق کے عالمی منشور کے مطابق ارموڑی میں ترجمہ کریں: 'تمام انسان پیدائشی طور پر آزاد اور وقار و حقوق میں برابر ہیں۔'"
-    },
-    proverb: {
-      label: '📜 ضرب الامثال (1,029)',
-      prompt: "مہمان نوازی (مېلمۀ) اور ننگ و ناموس پر ایک مستند ارموڑی کہاوت پیش کریں جس میں لفظ بہ لفظ تجزیہ اور اخلاقی درس شامل ہو۔"
-    },
-    idiom: {
-      label: '💡 محاورات (1,491)',
-      prompt: "ارموڑی محاورات کے ذخیرے سے بہادری اور ثابت قدمی پر ایک مستند محاورہ پیش کریں بمع مفہوم و لغوی تشریح۔"
-    },
-    dialogue: {
-      label: '🗣️ روزمرہ مکالمہ',
-      prompt: "صبح کے وقت ملنے والے دو ارموڑی بولنے والوں کے درمیان فطری گفتگو لکھیں جس میں خیریت، اہل خانہ اور بھیڑ بکریاں چرانے کا احوال ہو۔"
-    },
-    ergativity: {
-      label: '⚡ ارګیٹیویٹی ٹیسٹ',
-      prompt: "ارموڑی میں ترجمہ اور لسانی تصدیق کریں: 'عاصمہ عاصم کو پہاڑ لے گئی، مگر لڑکے نے روٹی اپنی ماں کو دی۔' (ماضی متعدی مفعولی مطابقت اور فاعلی کلاٹک 'ال' کی تصدیق کریں)"
-    }
-  },
-  ps: {
-    prechaak: {
-      label: '📖 ناول پریچاک',
-      prompt: "د پریچاک ناول له مستندې ذخیرې څخه په ګټې اخیستنې په ارموړي ژباړه وکړئ: 'د کانیګرم په یخ ژمي کې قومي مشران په حجره کې د وینې د شخړې د هواري لپاره راټول شول.'"
-    },
-    folk: {
-      label: '🏔️ ولسي کیسې',
-      prompt: "د کانیګرم د پخوانیو اوسپنو جوړوونکو (اوستاکار) او د بار پېټ د غره په اړه یوه دودیزه ارموړي ولسي کیسه بیان کړئ."
-    },
-    udhr: {
-      label: '🕊️ بشري حقونه (UDHR)',
-      prompt: "د بشري حقونو د نړیوال منشور پر بنسټ رسمي ارموړي ته وژباړئ: 'ټول انسانان ازاد پیدا شوي او په حقوقو او کرامت کې سره مساوي دي.'"
-    },
-    proverb: {
-      label: '📜 متلونه (1,029)',
-      prompt: "د مېلمستیا (مېلمۀ) او ننګ په اړه یو مستند ارموړی متل د ټکي په ټکي مانا او اخلاقي درس سره وړاندې کړئ."
-    },
-    idiom: {
-      label: '💡 اصطلاحات (1,491)',
-      prompt: "د ارموړي اصطلاحاتو له ټولګې څخه د مېړانې او زړورتیا په هکله یوه مستنده اصطلاح له تشریح سره ولیکئ."
-    },
-    dialogue: {
-      label: '🗣️ ورځنۍ خبرې اترې',
-      prompt: "د دوو ارموړي ژبو ترمنځ چې سهار وختي یو بل سره ویني، د روغتیا، کورنۍ او رمو پوښتنه کوي، یوه روانه مکالمه ولیکئ."
-    },
-    ergativity: {
-      label: '⚡ د ارګیټیوټي آزموینه',
-      prompt: "په ارموړي کې ژباړه او صرفي تحلیل وکړئ: 'عاصمې عاصم غره ته بوته، خو هلک خپله ډوډۍ مور ته ورکړه.' (په تېر مهال کې د مفعولي مطابقت او فاعلي کلاټک ال تصدیق)"
-    }
-  }
+const issue = (e) => {
+  const local = lang !== "en" && TEXT["r_" + e.rule]?.[LI[lang]];
+  return `<p>${local ? `<b class="or">${esc(e.word)}</b>: ${esc(local)}` : prose(e.message)}${e.fix ? `${/[.۔]$/.test(e.message) && lang === "en" ? "" : lang === "en" ? "." : "۔"} ${t("suggestion")}: <b class="or">${esc(e.fix)}</b>` : ""}</p>`;
 };
+const facts = (e) => [e.ipa && `<span class="ipa">${esc(e.ipa)}</span>`, e.gender && `<span>${t(e.gender)}</span>`,
+  e.plural && `<span>${t("plural")}: <bdi class="or">${esc(e.plural)}</bdi>${e.plural_source === "rule" ? ` (${t("predicted")})` : ""}</span>`].filter(Boolean).join("");
 
-/**
- * On-Screen Virtual Keyboard Layouts
- * Includes authentic 48-letter Ormuri (Rozi Khan Burki orthography), Pashto, and Urdu layouts
- */
-const KEYBOARD_LAYOUTS = {
-  oru: {
-    name: 'بارګِسته (Ormuri)',
-    rows: [
-      // Numbers & Common Diacritics
-      ['۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '۰', 'َ', 'ِ', 'ُ', 'ّ', 'ْ'],
-      // Row 1: Alif to Khe (13 letters in alphabetical order)
-      ['آ', 'ا', 'ب', 'پ', 'ت', 'ټ', 'ث', 'ج', 'چ', 'څ', 'ځ', 'ح', 'خ'],
-      // Row 2: Daal to Sheen (13 letters: includes Ormuri ڒ /ř/ and ݫ /ʑ/)
-      ['د', 'ډ', 'ذ', 'ر', 'ڒ', 'ړ', 'ز', 'ݫ', 'ژ', 'ږ', 'س', 'ݭ', 'ش'],
-      // Row 3: X̌in to Meem (13 letters: includes Ormuri ݭ /ɕ/)
-      ['ښ', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ک', 'ګ', 'ل', 'م'],
-      // Row 4: Noon to Ye variants (13 letters: includes Ormuri special diphthong یٛ)
-      ['ن', 'ڼ', 'ں', 'و', 'ه', 'ۀ', 'ء', 'ی', 'ي', 'ې', 'ۍ', 'ئ', 'یٛ']
-    ],
-    specials: ['ڒ', 'ݫ', 'ݭ', 'یٛ', 'څ', 'ځ', 'ټ', 'ډ', 'ړ', 'ګ', 'ڼ', 'ې', 'ۍ', 'ي']
-  },
-  ps: {
-    name: 'پښتو (Pashto)',
-    rows: [
-      // Numbers & Common Diacritics
-      ['۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '۰', 'َ', 'ِ', 'ُ', 'ً', 'ّ'],
-      // Row 1: Alif to He (12 letters in alphabetical order)
-      ['آ', 'ا', 'ب', 'پ', 'ت', 'ټ', 'ث', 'ج', 'ځ', 'چ', 'څ', 'ح'],
-      // Row 2: Khe to X̌in (12 letters in alphabetical order)
-      ['خ', 'د', 'ډ', 'ذ', 'ر', 'ړ', 'ز', 'ژ', 'ږ', 'س', 'ش', 'ښ'],
-      // Row 3: Swaad to Meem (12 letters in alphabetical order)
-      ['ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ک', 'ګ', 'ل', 'م'],
-      // Row 4: Noon to Five Pashto Yes (11 letters in alphabetical order)
-      ['ن', 'ڼ', 'و', 'ه', 'ۀ', 'ء', 'ی', 'ي', 'ې', 'ۍ', 'ئ']
-    ],
-    specials: ['ټ', 'ځ', 'څ', 'ډ', 'ړ', 'ږ', 'ښ', 'ګ', 'ڼ', 'ۀ', 'ي', 'ې', 'ۍ', 'ئ']
-  },
-  ur: {
-    name: 'اردو (Urdu)',
-    rows: [
-      // Numbers & Common Diacritics
-      ['۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '۰', 'َ', 'ِ', 'ُ', 'ً', 'ّ'],
-      // Row 1: Alif to Khe (11 letters in alphabetical order)
-      ['آ', 'ا', 'ب', 'پ', 'ت', 'ٹ', 'ث', 'ج', 'چ', 'ح', 'خ'],
-      // Row 2: Daal to Zwaad (11 letters in alphabetical order)
-      ['د', 'ڈ', 'ذ', 'ر', 'ڑ', 'ز', 'ژ', 'س', 'ش', 'ص', 'ض'],
-      // Row 3: Toe to Noon (11 letters in alphabetical order)
-      ['ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن'],
-      // Row 4: Noon Ghunna to Bari Ye (11 letters in alphabetical order)
-      ['ں', 'و', 'ہ', 'ھ', 'ء', 'ئ', 'ؤ', 'ۂ', 'ی', 'ے', 'ۃ']
-    ],
-    specials: ['ٹ', 'ڈ', 'ڑ', 'ں', 'گ', 'پ', 'چ', 'ژ', 'ھ', 'ہ', 'ے', 'ۂ']
+function closePop() {
+  $("#pop").classList.add("hidden");
+  document.querySelectorAll('[aria-expanded="true"][data-word]').forEach((b) => b.removeAttribute("aria-expanded"));
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-word]");
+  if (!b) { if (!ev.target.closest("#pop")) closePop(); return; }
+  const open = b.getAttribute("aria-expanded") === "true";
+  closePop();
+  if (open) return;
+  const w = JSON.parse(b.dataset.word), pop = $("#pop"), r = b.getBoundingClientRect();
+  const mean = lang === "en" ? w.en || w.ur : w.ur || w.en;
+  pop.innerHTML = `<p class="or">${esc(w.w)}</p><p class="ipa">${esc(w.ipa)}</p><p>${esc(mean) || t(w.kind === "unknown" ? "w_unknown" : "w_text")}</p>${w.id != null ? `<a href="#dictionary/${w.id}">${t("dictionary")}</a>` : ""}`;
+  pop.classList.remove("hidden");
+  b.setAttribute("aria-expanded", "true");
+  const width = pop.offsetWidth;
+  pop.style.left = Math.max(12, Math.min(r.left + r.width / 2 - width / 2, document.documentElement.clientWidth - width - 12)) + scrollX + "px";
+  const below = r.bottom + pop.offsetHeight + 80 < innerHeight;
+  pop.style.top = (below ? r.bottom + 6 : r.top - pop.offsetHeight - 6) + scrollY + "px";
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePop(); showKeyboard(null); } });
+
+/* ---------- on-screen keyboard ---------- */
+const KEYS = ["ض ص ث ق ف غ ع ه خ ح ج چ څ ځ", "ش س ی ي ب ل ا ت ن م ک ګ ړ ڒ", "ظ ط ز ر ذ د پ و ډ ټ ژ ݫ ݭ ں", "آ ؤ ئ ې ے ۀ َ ُ ِ ّ ؟ ، ۔ !"];
+const OWN = new Set("څ ځ ڒ ݫ ݭ ې ۀ ړ".split(" "));
+let kbTarget = null;
+function showKeyboard(target) {
+  const kb = $("#keyboard");
+  kbTarget = target;
+  kb.classList.toggle("hidden", !target);
+  document.body.classList.toggle("typing", !!target);
+  document.querySelectorAll("[data-kb]").forEach((b) => b.setAttribute("aria-pressed", String(!!target)));
+  if (target && !kb.innerHTML) {
+    kb.innerHTML = KEYS.map((row) => `<div class="keys">${row.split(" ").map((k) => `<button type="button" tabindex="-1" class="${OWN.has(k) ? "special" : ""}" data-key="${k}">${/[\u064b-\u0652]/.test(k) ? "\u25cc" + k : k}</button>`).join("")}</div>`).join("") +
+      `<div class="keys"><button type="button" class="wide" data-key="back" aria-label="Backspace">\u232b</button><button type="button" class="wide" style="flex-grow:8" data-key=" " aria-label="Space"></button><button type="button" class="wide" data-key="close" aria-label="Close">\u2715</button></div>`;
   }
-};
+}
+$("#keyboard").addEventListener("mousedown", (e) => e.preventDefault());
+$("#keyboard").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-key]")?.dataset.key, el = kbTarget;
+  if (!k || !el) return;
+  if (k === "close") return showKeyboard(null);
+  let [a, b] = [el.selectionStart, el.selectionEnd];
+  if (k === "back" && a === b) a = Math.max(0, a - 1);
+  el.setRangeText(k === "back" ? "" : k, a, b, "end");
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const kbButton = (id) => `<button type="button" class="btn ghost icon" data-kb="${id}" aria-pressed="false" title="${t("keyboard")}" aria-label="${t("keyboard")}">${I.keyboard}</button>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kb]");
+  if (!b) return;
+  const el = document.getElementById(b.dataset.kb);
+  if (kbTarget === el) return showKeyboard(null);
+  showKeyboard(el);
+  if (matchMedia("(pointer: fine)").matches) el.focus();
+});
 
-document.addEventListener('DOMContentLoaded', () => {
-  // DOM Elements - Prompt & Inputs
-  const promptInput = document.getElementById('promptInput');
-  const tempSlider = document.getElementById('tempSlider');
-  const tempValue = document.getElementById('tempValue');
-  const btnToggleAdvanced = document.getElementById('btnToggleAdvanced');
-  const btnCloseAdvanced = document.getElementById('btnCloseAdvanced');
-  const advancedParamsPopover = document.getElementById('advancedParamsPopover');
-  const advTempPill = document.getElementById('advTempPill');
-  const tempNumberInput = document.getElementById('tempNumberInput');
-  const tempPresetsList = document.getElementById('tempPresetsList');
-  const btnGenerate = document.getElementById('btnGenerate');
-  const btnClear = document.getElementById('btnClear');
-  const btnSpinner = document.getElementById('btnSpinner');
-  const btnModeDropdown = document.getElementById('btnModeDropdown');
-  const modeDropdownMenu = document.getElementById('modeDropdownMenu');
-  const modeDropdownWrapper = document.getElementById('modeDropdownWrapper');
-  const modeBtnIcon = document.getElementById('modeBtnIcon');
-  const modeBtnName = document.getElementById('modeBtnName');
-  const modeDefaultPill = document.getElementById('modeDefaultPill');
-  const btnInstallPwa = document.getElementById('btnInstallPwa');
-  let deferredInstallPrompt = null;
-  const quickChips = document.querySelectorAll('.chip');
+/* ---------- Ask ---------- */
+const MODES = ["ask", "translate", "lesson", "dialogue", "story"];
+const chat = { mode: "ask", draft: "", turns: [], abort: null };
 
-  const MODES_CONFIG = {
-    qa_general: {
-      icon: '⚡',
-      titleKey: 'mode_qa_general',
-      descKey: 'mode_qa_general_desc',
-      isDefault: true
-    },
-    teach: {
-      icon: '🎓',
-      titleKey: 'mode_teach',
-      descKey: 'mode_teach_desc',
-      isDefault: false
-    },
-    qa_context: {
-      icon: '📚',
-      titleKey: 'mode_qa_context',
-      descKey: 'mode_qa_context_desc',
-      isDefault: false
-    },
-    story: {
-      icon: '📖',
-      titleKey: 'mode_story',
-      descKey: 'mode_story_desc',
-      isDefault: false
-    },
-    dialogue: {
-      icon: '🗣️',
-      titleKey: 'mode_dialogue',
-      descKey: 'mode_dialogue_desc',
-      isDefault: false
-    },
-    grammar_check: {
-      icon: '🔬',
-      titleKey: 'mode_ergativity',
-      descKey: 'mode_ergativity_desc',
-      isDefault: false
-    }
-  };
-
-  // Output Elements & States
-  const outputPanel = document.getElementById('outputPanel');
-  const outputWrapper = document.querySelector('.output-content-wrapper');
-  const outputPlaceholder = document.getElementById('outputPlaceholder');
-  const outputLoading = document.getElementById('outputLoading');
-  const outputQuotaError = document.getElementById('outputQuotaError');
-  const timerText = document.getElementById('timerText');
-  const streamLiveBox = document.getElementById('streamLiveBox');
-  const streamRagText = document.getElementById('streamRagText');
-  const streamStatusText = document.getElementById('streamStatusText');
-  const streamLiveText = document.getElementById('streamLiveText');
-  const outputTabs = document.getElementById('outputTabs');
-  const tabRendered = document.getElementById('tabRendered');
-  const tabScratchpad = document.getElementById('tabScratchpad');
-  const tabCorpus = document.getElementById('tabCorpus');
-
-  // Primary Corpus Archive Elements
-  const btnOpenCorpusNav = document.getElementById('btnOpenCorpusNav');
-  const btnOpenCorpusFromModal = document.getElementById('btnOpenCorpusFromModal');
-  const corpusSearchInput = document.getElementById('corpusSearchInput');
-  const btnClearCorpusSearch = document.getElementById('btnClearCorpusSearch');
-  const corpusSubtabsBar = document.getElementById('corpusSubtabsBar');
-  const corpusWorkMeta = document.getElementById('corpusWorkMeta');
-  const corpusItemsStream = document.getElementById('corpusItemsStream');
-
-  let activeCorpusWork = 'prechaak';
-  let corpusSearchDebounce = null;
-  let corpusRenderedCount = 40;
-
-  const ormuriText = document.getElementById('ormuriText');
-  const romanText = document.getElementById('romanText');
-  const transText = document.getElementById('transText');
-  const cardRomanization = document.getElementById('cardRomanization');
-  const cardTranslation = document.getElementById('cardTranslation');
-  const scratchpadContent = document.getElementById('scratchpadContent');
-  const rawContent = document.getElementById('rawContent');
-
-  // Lexicon Drawer Elements
-  const btnOpenLexicon = document.getElementById('btnOpenLexicon');
-  const btnCloseLexicon = document.getElementById('btnCloseLexicon');
-  const lexiconDrawer = document.getElementById('lexiconDrawer');
-  const lexiconSearchInput = document.getElementById('lexiconSearchInput');
-  const posFilters = document.getElementById('posFilters');
-  const lexiconResults = document.getElementById('lexiconResults');
-  const lexiconTotalPill = document.getElementById('lexiconTotalPill');
-  const btnLoadAllLexicon = document.getElementById('btnLoadAllLexicon');
-  const lexStatusText = document.getElementById('lexStatusText');
-
-  // Grammar Modal Elements
-  const btnOpenGrammar = document.getElementById('btnOpenGrammar');
-  const btnCloseGrammar = document.getElementById('btnCloseGrammar');
-  const grammarModal = document.getElementById('grammarModal');
-
-  // Support / Donation Modal Elements
-  const btnOpenSupport = document.getElementById('btnOpenSupport');
-  const btnCloseSupport = document.getElementById('btnCloseSupport');
-  const supportModal = document.getElementById('supportModal');
-
-  // Language Modal & Switcher Elements
-  const langModal = document.getElementById('langModal');
-  const btnOpenLang = document.getElementById('btnOpenLang');
-  const btnCloseLang = document.getElementById('btnCloseLang');
-  const navLangFlag = document.getElementById('navLangFlag');
-  const navLangName = document.getElementById('navLangName');
-  const langCards = document.querySelectorAll('.lang-card');
-
-  // Header Overflow Menu Elements
-  const btnHeaderMenu = document.getElementById('btnHeaderMenu');
-  const headerMenuDropdown = document.getElementById('headerMenuDropdown');
-  const headerMenuWrapper = document.getElementById('headerMenuWrapper');
-
-  // Virtual Keyboard Elements
-  const btnToggleKeyboard = document.getElementById('btnToggleKeyboard');
-  const btnCloseKeyboard = document.getElementById('btnCloseKeyboard');
-  const virtualKeyboardPanel = document.getElementById('virtualKeyboardPanel');
-  const vkTabs = document.getElementById('vkTabs');
-  const vkKeysContainer = document.getElementById('vkKeysContainer');
-  let activeVkLang = 'oru';
-
-  let currentLanguage = 'en';
-  let currentMode = 'qa_general';
-  let currentTab = 'rendered';
-  let hasGenerated = false;
-  let timerInterval = null;
-  let lexiconDebounce = null;
-  let activePosFilter = '';
-
-  function updateModeDropdownUI(mode) {
-    if (mode === 'qa' || mode === 'free' || !MODES_CONFIG[mode]) mode = 'qa_general';
-    currentMode = mode;
-    const config = MODES_CONFIG[mode] || MODES_CONFIG.qa_general;
-
-    if (modeBtnIcon) modeBtnIcon.textContent = config.icon;
-    if (modeBtnName) {
-      modeBtnName.setAttribute('data-i18n', config.titleKey);
-      const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-      modeBtnName.textContent = dict[config.titleKey] || config.titleKey;
-    }
-    if (modeDefaultPill) {
-      modeDefaultPill.style.display = config.isDefault ? 'inline-block' : 'none';
-    }
-
-    if (modeDropdownMenu) {
-      modeDropdownMenu.querySelectorAll('.mode-option').forEach(opt => {
-        const isSelected = opt.dataset.mode === mode;
-        opt.classList.toggle('active', isSelected);
-      });
-    }
+function askPage(rest) {
+  if (rest) { try { chat.draft = decodeURIComponent(rest); } catch { /* malformed link */ } history.replaceState(null, "", "#ask"); }
+  main.innerHTML = `<div class="narrow stack">
+    <div class="page-head" style="margin:0"><h1>${t("askTitle")}</h1><p class="muted">${t("askLead")}</p></div>
+    <div>
+      <div class="modes" role="group">${MODES.map((m) => `<button type="button" data-mode="${m}" aria-pressed="${m === chat.mode}">${t("m_" + m)}</button>`).join("")}</div>
+      <form class="panel composer" id="composer"><label class="sr" for="prompt">${t("m_" + chat.mode)}</label>
+        <textarea id="prompt" dir="auto" maxlength="2000" rows="2"></textarea>
+        <div class="composer-bar">${kbButton("prompt")}<button class="btn primary send" type="submit"></button></div></form>
+    </div>
+    <div id="turns" class="stack"></div><div id="starters" class="stack"></div></div>`;
+  const box = $("#prompt");
+  box.value = chat.draft;
+  const mode = () => { box.placeholder = t("p_" + chat.mode); main.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === chat.mode))); starters(); };
+  box.oninput = () => { chat.draft = box.value; };
+  box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } };
+  $("#composer").onsubmit = (e) => { e.preventDefault(); chat.abort ? chat.abort.abort() : ask(box.value); };
+  main.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { chat.mode = b.dataset.mode; mode(); });
+  mode(); sendLabel(); turns();
+}
+function sendLabel() { const b = $(".send"); if (b) b.textContent = t(chat.abort ? "stop" : "send"); }
+function starters() {
+  const el = $("#starters");
+  if (!el) return;
+  const recent = store.get("ormuri_recent", []);
+  const group = (title, list, extra = "") => `<section><div class="row" style="justify-content:space-between;margin-bottom:.5rem"><h2 class="small muted">${title}</h2>${extra}</div><div class="examples">${list.map(([m, p]) => `<button type="button" dir="auto" data-m="${m}">${esc(p)}</button>`).join("")}</div></section>`;
+  el.innerHTML = (chat.turns.length ? "" : group(t("tryThese"), EXAMPLES[chat.mode][LI[lang]].map((p) => [chat.mode, p]))) +
+    (recent.length ? group(t("recent"), recent.slice(0, 4), `<button type="button" class="link small" id="clear">${t("clear")}</button>`) : "");
+  el.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { if (chat.abort) return; chat.mode = b.dataset.m; ask(b.textContent); });
+  if ($("#clear")) $("#clear").onclick = () => { store.set("ormuri_recent", []); starters(); };
+}
+const STAGES = ["understand", "lookup", "write", "check"];
+function turnHtml(turn, i) {
+  const head = `<h2 class="asked" dir="auto">${esc(turn.prompt)}</h2>`;
+  if (turn.stage) {
+    const list = turn.stage === "repair" ? [...STAGES, "repair"] : STAGES, now = list.indexOf(turn.stage);
+    return head + `<div class="panel"><ol class="progress" aria-live="polite">${list.map((s, n) => `<li class="${n < now ? "done" : n === now ? "now" : ""}">${t("s_" + s)}</li>`).join("")}</ol></div>`;
   }
-
-  /**
-   * Child-Friendly Language Switcher & Application Localization
-   */
-  function openLanguageModal() {
-    if (langModal) {
-      langCards.forEach(c => {
-        c.classList.toggle('active', c.getAttribute('data-lang') === currentLanguage);
-      });
-      langModal.classList.remove('hidden');
-    }
-  }
-
-  function closeLanguageModal() {
-    if (langModal) {
-      langModal.classList.add('hidden');
-    }
-  }
-
-  function applyLanguage(lang, showNotification = true) {
-    if (!TRANSLATIONS[lang]) lang = 'en';
-    currentLanguage = lang;
-    localStorage.setItem('ormuri_app_lang', lang);
-
-    const meta = LANG_META[lang];
-    document.documentElement.dir = meta.dir;
-    document.documentElement.lang = lang;
-
-    // Update navbar button
-    if (navLangFlag) navLangFlag.textContent = meta.flag;
-    if (navLangName) navLangName.textContent = meta.name;
-
-    // Update all text nodes with data-i18n
-    const dict = TRANSLATIONS[lang];
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-      const key = el.getAttribute('data-i18n');
-      if (dict[key] !== undefined) {
-        el.textContent = dict[key];
+  if (turn.error) return head + `<div class="panel pad stack"><p>${esc(turn.error)}</p><p><button class="btn" type="button" data-retry="${i}">${t("again")}</button></p></div>`;
+  const r = turn.result;
+  return head + `<article class="panel answer">
+    ${r.answer ? `<p class="pad answer-text" dir="auto">${prose(r.answer)}</p>` : ""}
+    ${r.input_check?.errors.length ? `<div class="pad"><div class="issues bad" style="margin:0">${r.input_check.errors.map(issue).join("")}</div></div>` : ""}
+    ${r.headwords.length ? `<div class="heads">${r.headwords.map((h) => `<div class="head-row"><div><p>${esc(lang === "en" ? h.short : h.ur || h.short)}</p><div class="facts">${facts(h)}</div><a class="small" href="#dictionary/${h.id}">${t("dictionary")}</a></div><p class="head-word" lang="oru">${esc(h.word)}</p></div>`).join("")}</div>` : ""}
+    ${r.lines.length ? `<div>${r.lines.map((l) => `<div class="line">${l.speaker ? `<p class="speaker" dir="auto">${esc(l.speaker)}</p>` : ""}${sentence(l)}
+      <p class="meaning" dir="auto">${esc(l.translation)}</p><div class="line-foot"><span class="status ${l.status}">${l.status === "flagged" ? I.warn : I.check}${t("st_" + l.status)}</span></div>
+      ${l.issues.length ? `<div class="issues">${l.issues.map(issue).join("")}</div>` : ""}</div>`).join("")}</div>` : ""}
+    ${r.notes.length || r.verbs.length || r.note_issues.length ? `<div class="pad">${r.notes.length ? `<h3>${t("notes")}</h3><ul class="notes">${r.notes.map((n) => `<li dir="auto">${prose(n)}</li>`).join("")}</ul>` : ""}
+      ${r.verbs.map((v) => `<p style="margin-top:.6rem"><a href="#grammar/${v}">${t("verbTable")}: ${esc(v)}</a></p>`).join("")}
+      ${r.note_issues.length ? `<div class="issues">${r.note_issues.map(issue).join("")}</div>` : ""}</div>` : ""}
+    <div class="answer-foot"><span>${r.lines.length ? t("tapHint") : ""}</span><span class="row"><button type="button" class="btn ghost" data-copy="${i}">${I.copy}${t("copy")}</button>${navigator.share ? `<button type="button" class="btn ghost" data-share="${i}">${I.share}${t("share")}</button>` : ""}</span></div>
+  </article>`;
+}
+const plainText = (r) => [r.prompt, "", r.answer, ...r.headwords.map((h) => `${h.word} [${h.ipa}] ${h.short}`), "", ...r.lines.flatMap((l) => [(l.speaker ? l.speaker + ": " : "") + l.ormuri, l.roman, l.translation, ""]), ...r.notes.map((n) => "- " + n)].join("\n").trim();
+function turns() {
+  const el = $("#turns");
+  if (!el) return;
+  el.innerHTML = chat.turns.map((x, i) => [x, i]).reverse().map(([x, i]) => `<section class="stack" style="gap:.6rem">${turnHtml(x, i)}</section>`).join("");
+  el.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => copy(plainText(chat.turns[b.dataset.copy].result)));
+  el.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => navigator.share({ text: plainText(chat.turns[b.dataset.share].result) }).catch(() => {}));
+  el.querySelectorAll("[data-retry]").forEach((b) => b.onclick = () => { const x = chat.turns.splice(b.dataset.retry, 1)[0]; if (x.mode !== "check") chat.mode = x.mode; ask(x.prompt, x.mode); });
+}
+async function ask(text, mode = chat.mode) {
+  text = text.trim();
+  if (!text || chat.abort) return;
+  const past = chat.turns.filter((x) => x.result).slice(-2).map((x) => x.prompt);
+  const turn = { prompt: text, mode, stage: "understand" };
+  chat.turns.push(turn); chat.draft = ""; chat.abort = new AbortController();
+  if (mode !== "check") store.set("ormuri_recent", [[mode, text], ...store.get("ormuri_recent", []).filter((r) => r[1] !== text)].slice(0, 12));
+  showKeyboard(null);
+  if (location.hash.split("/")[0] !== "#ask" && location.hash) location.hash = "ask"; else askPage();
+  try {
+    const res = await fetch("/api/ask", { method: "POST", signal: chat.abort.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: text, mode, language: lang, history: past }) });
+    if (!res.ok) throw Object.assign(new Error((await res.json()).error), { code: "bad_request" });
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let buf = ""; ;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      for (let at; (at = buf.indexOf("\n\n")) >= 0; buf = buf.slice(at + 2)) {
+        const [, event, data] = buf.slice(0, at).match(/^event: (\w+)\ndata: (.*)$/s) || [];
+        if (!event) continue;
+        const d = JSON.parse(data);
+        if (event === "stage") turn.stage = d.stage;
+        else if (event === "error") throw Object.assign(new Error(d.error), { code: d.code });
+        else { turn.result = d; turn.stage = null; }
+        turns();
       }
-    });
-
-    // Update all input placeholders with data-i18n-ph
-    document.querySelectorAll('[data-i18n-ph]').forEach(el => {
-      const key = el.getAttribute('data-i18n-ph');
-      if (dict[key] !== undefined) {
-        el.setAttribute('placeholder', dict[key]);
-      }
-    });
-
-    // Update quick launch scenario chips
-    if (CHIP_PROMPTS[lang]) {
-      Object.keys(CHIP_PROMPTS[lang]).forEach(chipKey => {
-        const btn = document.querySelector(`.chip[data-chip="${chipKey}"]`);
-        if (btn) {
-          const info = CHIP_PROMPTS[lang][chipKey];
-          btn.textContent = info.label;
-          btn.setAttribute('data-prompt', info.prompt);
-          btn.dataset.prompt = info.prompt;
-        }
-      });
     }
-
-    // Highlight active card in modal
-    langCards.forEach(card => {
-      const cLang = card.getAttribute('data-lang');
-      card.classList.toggle('active', cLang === lang);
-    });
-
-    // Sync default keyboard layout with language
-    if (lang === 'ps') {
-      activeVkLang = 'ps';
-    } else if (lang === 'ur') {
-      activeVkLang = 'ur';
-    } else {
-      activeVkLang = 'oru';
-    }
-    if (virtualKeyboardPanel && !virtualKeyboardPanel.classList.contains('hidden')) {
-      renderVirtualKeyboard(activeVkLang);
-    }
-
-    // Refresh mode dropdown UI to active language
-    updateModeDropdownUI(currentMode);
-
-    if (showNotification) {
-      const switchMessages = {
-        en: 'Switched to English 🇬🇧',
-        ur: 'اردو زبان منتخب ہو گئی 🇵🇰',
-        ps: 'پښتو ژبه وټاکل شوه ☀️'
-      };
-      showToast(switchMessages[lang] || `Language set to ${meta.name}`);
-    }
+    if (!turn.result) throw new Error("incomplete");
+  } catch (e) {
+    turn.stage = null;
+    if (e.name === "AbortError") chat.turns.splice(chat.turns.indexOf(turn), 1);
+    else turn.error = errorText(e);
   }
+  chat.abort = null;
+  sendLabel(); turns(); starters();
+}
 
-  /**
-   * Virtual Keyboard Typing & Layout Engine (Pashto, Ormuri, Urdu)
-   */
-  function insertTextAtCursor(inputEl, text) {
-    if (!inputEl) return;
-    const startPos = inputEl.selectionStart !== undefined ? inputEl.selectionStart : inputEl.value.length;
-    const endPos = inputEl.selectionEnd !== undefined ? inputEl.selectionEnd : inputEl.value.length;
-    const textBefore = inputEl.value.substring(0, startPos);
-    const textAfter = inputEl.value.substring(endPos);
-    inputEl.value = textBefore + text + textAfter;
-    const newPos = startPos + text.length;
-    inputEl.selectionStart = inputEl.selectionEnd = newPos;
-    inputEl.focus();
-    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+/* ---------- Dictionary ---------- */
+const dict = { q: "", cls: "", entries: [], total: 0, seq: 0 };
+const CLASSES = ["noun", "verb", "adjective", "adverb", "pronoun", "particle", "phrase"];
+function dictionaryPage(id) {
+  if (!$("#dq")) {
+    main.innerHTML = `<div class="page-head"><h1>${t("dictTitle")}</h1></div>
+      <div class="search-row"><label class="sr" for="dq">${t("dictPh")}</label><input class="input" id="dq" type="search" dir="auto" autocomplete="off" placeholder="${t("dictPh")}" />
+        ${kbButton("dq")}<select class="select" id="dc" aria-label="${t("kind")}"><option value="">${t("allClasses")}</option>${CLASSES.map((c) => `<option value="${c}">${t("c_" + c)}</option>`).join("")}</select></div>
+      <div class="split" id="split"><div class="list-side"><p class="muted small" id="dn" role="status" style="margin-bottom:.4rem"></p><div class="panel list"><ul id="dl"></ul><div id="dm"></div></div></div>
+      <div class="detail-side optional"><button class="btn back" type="button" id="dback" style="margin-bottom:.75rem">${t("back")}</button><div class="panel detail pad" id="dd" tabindex="-1"></div></div></div>`;
+    $("#dq").value = dict.q; $("#dc").value = dict.cls;
+    let wait;
+    $("#dq").oninput = (e) => { clearTimeout(wait); wait = setTimeout(() => { dict.q = e.target.value; if (location.hash !== "#dictionary") location.hash = "dictionary"; loadDict(); }, 200); };
+    $("#dc").onchange = (e) => { dict.cls = e.target.value; loadDict(); };
+    $("#dback").onclick = () => { location.hash = "dictionary"; };
+    loadDict();
   }
+  $("#split").classList.toggle("open", !!id);
+  document.querySelectorAll("#dl .item").forEach((b) => b.toggleAttribute("aria-current", b.dataset.id === id));
+  if (id) entry(id); else $("#dd").innerHTML = `<p class="muted">${t("pick")}</p>`;
+}
+async function loadDict(more = false) {
+  const seq = ++dict.seq;
+  try {
+    const d = await api("/api/dictionary?" + params({ q: dict.q.trim(), class: dict.cls, offset: more ? dict.entries.length : 0 }));
+    if (seq !== dict.seq || !$("#dl")) return;
+    dict.entries = more ? dict.entries.concat(d.entries) : d.entries;
+    dict.total = d.total;
+    $("#dn").textContent = t("entries", { n: num(d.total) });
+    const id = location.hash.split("/")[1];
+    $("#dl").innerHTML = dict.entries.map((e) => `<li><button type="button" class="item" data-id="${e.id}" ${String(e.id) === id ? "aria-current" : ""}><span>${esc(lang === "en" ? e.short || e.ur : e.ur || e.short)}</span><span class="muted ipa" style="text-align:start">${esc(e.ipa)}</span><span class="or" lang="oru">${esc(e.word)}</span></button></li>`).join("") || `<li class="empty">${t("noHits")}</li>`;
+    $("#dl").querySelectorAll(".item").forEach((b) => b.onclick = () => { location.hash = "dictionary/" + b.dataset.id; });
+    $("#dm").innerHTML = dict.entries.length < d.total ? `<button type="button" class="btn ghost" style="width:100%">${t("more")}</button>` : "";
+    if ($("#dm button")) $("#dm button").onclick = () => loadDict(true);
+  } catch (e) { if ($("#dl")) $("#dl").innerHTML = `<li class="empty">${errorText(e)}</li>`; }
+}
+async function entry(id) {
+  const box = $("#dd");
+  try {
+    const { entry: e } = await api("/api/dictionary?id=" + encodeURIComponent(id));
+    if (location.hash !== "#dictionary/" + id || !$("#dd")) return;
+    const rows = [[t("sound"), `<span class="ipa">${esc(e.ipa)}</span>`], [t("kind"), esc(e.pos)], [t("urdu"), `<span dir="rtl" lang="ur">${esc(e.ur)}</span>`],
+      e.class === "noun" && [t("gender"), t(e.gender || "nogender")], e.plural && [t("plural"), `<bdi class="or">${esc(e.plural)}</bdi> ${e.plural_source === "rule" ? `<span class="muted">(${t("predicted")})</span>` : ""}`],
+      e.feminine && [t("fem"), `<bdi class="or">${esc(e.feminine)}</bdi>`], [t("seen"), t("times", { n: num(e.count) })]].filter(Boolean);
+    box.innerHTML = `<div class="stack"><div><h2 class="entry-word" lang="oru">${esc(e.word)}</h2><p dir="ltr" lang="en">${esc(e.en)}</p></div>
+      <dl class="dl">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
+      ${e.examples.length ? `<div><h3>${t("examples")}</h3>${e.examples.map((x) => `<div class="quote"><p class="or" lang="oru">${esc(x.or)}</p><p class="ipa small">${esc(x.ipa)}</p><p dir="auto">${esc(lang === "en" ? x.en || x.ur : x.ur || x.en)}</p></div>`).join("")}</div>` : ""}
+      ${e.usage.length ? `<div><h3>${t("usage")}</h3>${e.usage.map((u) => `<div class="quote"><p class="or" lang="oru">${esc(u.or)}</p></div>`).join("")}</div>` : ""}</div>`;
+    box.scrollTop = 0;
+    if (matchMedia("(max-width: 860px)").matches) scrollTo(0, 0);
+  } catch (e) { box.innerHTML = `<p>${errorText(e)}</p>`; }
+}
 
-  function backspaceAtCursor(inputEl) {
-    if (!inputEl) return;
-    const startPos = inputEl.selectionStart;
-    const endPos = inputEl.selectionEnd;
-    if (startPos !== endPos) {
-      const textBefore = inputEl.value.substring(0, startPos);
-      const textAfter = inputEl.value.substring(endPos);
-      inputEl.value = textBefore + textAfter;
-      inputEl.selectionStart = inputEl.selectionEnd = startPos;
-    } else if (startPos > 0) {
-      const textBefore = inputEl.value.substring(0, startPos - 1);
-      const textAfter = inputEl.value.substring(endPos);
-      inputEl.value = textBefore + textAfter;
-      inputEl.selectionStart = inputEl.selectionEnd = startPos - 1;
-    }
-    inputEl.focus();
-    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+/* ---------- Grammar ---------- */
+let verbData = null;
+const PERSONS = ["1sg", "2sg", "3sg", "1pl", "2pl", "3pl"];
+const form = { subject: "1sg", gender: "m", verb: "eat", tense: "past", object: "bread", plural: false, place: "", rel: "to", time: "", negative: false };
+async function grammarPage(id) {
+  try { verbData ||= await api("/api/verbs"); } catch (e) { main.innerHTML = `<p>${errorText(e)}</p>`; return; }
+  if (!location.hash.startsWith("#grammar")) return;
+  const verb = verbData.verbs.find((v) => v.id === id)?.id || form.verb;
+  if (id) form.verb = verb;
+  if (!$("#bf")) {
+    const vname = (v) => lang === "en" ? v.en : v.ur || v.en;
+    const opt = (list, cur) => list.map(([v, label]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`).join("");
+    const nouns = verbData.nouns.map((n) => [n.en, `${n.en} · ${n.word}`]);
+    const pick = (name, label, list) => `<label class="field"><span>${label}</span><select class="select" name="${name}">${opt(list, form[name])}</select></label>`;
+    main.innerHTML = `<div class="page-head"><h1>${t("gramTitle")}</h1><p class="muted">${t("gramLead")}</p></div><div class="stack">
+      <section class="panel"><div class="pad stack"><h2>${t("builder")}</h2><form id="bf" class="builder">
+        ${pick("subject", t("subject"), [...PERSONS.map((p) => [p, t(p)]), ...nouns.slice(0, 13)])}${pick("gender", t("gender"), [["m", t("man")], ["f", t("woman")]])}
+        ${pick("verb", t("verb"), verbData.verbs.filter((v) => v.id !== "be").map((v) => [v.id, vname(v)]))}
+        ${pick("tense", t("tense"), [["present", t("Present")], ["future", t("Future")], ["past", t("Past")], ["past_continuous", t("past_continuous")], ["past_perfect", t("past_perfect")], ["imperative", t("imperative")], ["prohibitive", t("prohibitive")]])}
+        ${pick("object", t("object"), [["", t("none")], ...nouns])}${pick("time", t("time"), [["", t("none")], ...Object.keys(verbData.times).map((x) => [x, t(x)])])}
+        ${pick("place", t("place"), [["", t("none")], ...nouns.filter((n) => verbData.places.includes(n[0]))])}${pick("rel", "…", ["to", "in", "from"].map((r) => [r, t(r)]))}
+        <label class="row"><input type="checkbox" name="plural" ${form.plural ? "checked" : ""} /> ${t("object")}: ${t("plur")}</label><label class="row"><input type="checkbox" name="negative" ${form.negative ? "checked" : ""} /> ${t("negative")}</label></form></div>
+        <div class="line result" id="br" aria-live="polite" style="border-top:1px solid var(--line)"></div></section>
+      <section class="split" id="gsplit"><div class="panel list"><h2 class="pad" style="padding-bottom:.5rem">${t("verbs")}</h2><ul style="max-height:480px;overflow:auto">${verbData.verbs.map((v) => `<li><button type="button" class="item" data-v="${v.id}"><span>${esc(vname(v))}</span><span class="or" lang="oru">${esc(v.infinitive)}</span></button></li>`).join("")}</ul></div>
+      <div class="panel" id="vt" tabindex="-1"></div></section></div>`;
+    $("#bf").onchange = () => { const f = $("#bf"); for (const k in form) form[k] = f[k].type === "checkbox" ? f[k].checked : f[k].value; buildSentence(); };
+    main.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { location.hash = "grammar/" + b.dataset.v; });
+    buildSentence();
   }
+  main.querySelectorAll("[data-v]").forEach((b) => b.toggleAttribute("aria-current", b.dataset.v === verb));
+  verbTable(verb, !!id);
+}
+async function buildSentence() {
+  const noun = (en) => verbData.nouns.find((n) => n.en === en)?.word;
+  const cmd = ["imperative", "prohibitive"].includes(form.tense), person = PERSONS.includes(form.subject);
+  const f = $("#bf");
+  f.gender.disabled = !person; f.rel.disabled = !form.place; f.plural.disabled = !form.object;
+  const frame = { subject: person ? { person: cmd && !form.subject.startsWith("2") ? "2sg" : form.subject, gender: form.gender } : cmd ? { person: "2sg" } : { word: noun(form.subject) },
+    verb: form.verb, tense: form.tense, negative: form.negative && !cmd, object: form.object ? { word: noun(form.object), pl: form.plural } : null, time: form.time, place: form.place ? { word: noun(form.place), rel: form.rel } : null };
+  try {
+    const r = await api("/api/build", { frame });
+    if (!$("#br")) return;
+    $("#br").innerHTML = r.success ? sentence(r) + (r.check.errors.length ? `<div class="issues">${r.check.errors.map(issue).join("")}</div>` : "") : `<p>${t("cannot")}</p>${lang === "en" ? `<p class="muted small">${prose(r.error[0].toUpperCase() + r.error.slice(1))}.</p>` : ""}`;
+  } catch (e) { if ($("#br")) $("#br").innerHTML = `<p>${errorText(e)}</p>`; }
+}
+async function verbTable(id, jump) {
+  try {
+    const v = await api("/api/verbs?id=" + encodeURIComponent(id)), el = $("#vt");
+    if (!el) return;
+    const label = (s) => s.split(" · ").map(t).join(" · ");
+    const guess = v.rows.some((r) => r.cells.some((c) => c.text && !c.attested));
+    el.innerHTML = `<div class="pad"><h2 class="entry-word" lang="oru" style="font-size:1.9rem">${esc(v.infinitive)}</h2><p><span class="ipa">${esc(v.ipa)}</span> · ${esc(lang === "en" ? v.en : v.ur || v.en)}</p>${v.note && lang === "en" ? `<p class="muted small">${prose(v.note)}</p>` : ""}</div>
+      <div class="table-wrap" tabindex="0"><table><thead><tr><th></th>${v.rows.map((r) => `<th scope="col">${label(r.label)}</th>`).join("")}</tr></thead><tbody>${PERSONS.map((p, i) => `<tr><th scope="row">${t(p)}</th>${v.rows.map((r) => { const c = r.cells[i]; return `<td class="or" lang="oru">${c.text ? c.attested ? esc(c.text) : `<span class="guess">${esc(c.text)}</span>` : '<span class="muted">–</span>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+      ${guess ? `<p class="pad small muted">${t("guess")}</p>` : ""}`;
+    if (jump) { const top = el.getBoundingClientRect().top; if (top > innerHeight * .6 || top < 0) el.scrollIntoView({ block: "start" }); }
+  } catch (e) { if ($("#vt")) $("#vt").innerHTML = `<p class="pad">${errorText(e)}</p>`; }
+}
 
-  function renderVirtualKeyboard(langKey) {
-    if (!KEYBOARD_LAYOUTS[langKey]) langKey = 'oru';
-    activeVkLang = langKey;
-
-    if (vkTabs) {
-      vkTabs.querySelectorAll('.vk-tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-vk-lang') === langKey);
-      });
-    }
-
-    if (!vkKeysContainer) return;
-    vkKeysContainer.innerHTML = '';
-
-    const layout = KEYBOARD_LAYOUTS[langKey];
-    const isSpecialClass = `vk-special-${langKey}`;
-
-    layout.rows.forEach(rowKeys => {
-      const rowDiv = document.createElement('div');
-      rowDiv.className = 'vk-row';
-      rowKeys.forEach(char => {
-        const keyBtn = document.createElement('button');
-        keyBtn.type = 'button';
-        keyBtn.className = 'vk-key';
-        keyBtn.textContent = char;
-        keyBtn.setAttribute('data-char', char);
-
-        if (layout.specials && layout.specials.includes(char)) {
-          keyBtn.classList.add(isSpecialClass);
-        } else if (['َ', 'ِ', 'ُ', 'ً', 'ٍ', 'ٌ', 'ّ', 'ْ', 'ۂ'].includes(char)) {
-          keyBtn.classList.add('vk-diacritic');
-        }
-
-        keyBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          insertTextAtCursor(promptInput, char);
-        });
-        rowDiv.appendChild(keyBtn);
-      });
-      vkKeysContainer.appendChild(rowDiv);
-    });
-  }
-
-  function toggleVirtualKeyboard() {
-    if (!virtualKeyboardPanel) return;
-    const isHidden = virtualKeyboardPanel.classList.toggle('hidden');
-    if (btnToggleKeyboard) {
-      btnToggleKeyboard.classList.toggle('active', !isHidden);
-    }
-    const promptPanel = document.querySelector('.prompt-panel');
-    if (promptPanel) {
-      promptPanel.classList.toggle('keyboard-open', !isHidden);
-    }
-    if (!isHidden) {
-      renderVirtualKeyboard(activeVkLang);
-      promptInput.focus();
-    }
-  }
-
-  // Quick characters strip (one-tap instant insertion)
-  document.querySelectorAll('.q-char').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      const char = btn.getAttribute('data-char');
-      if (char) {
-        insertTextAtCursor(promptInput, char);
-      }
-    });
-  });
-
-  // Action keys (space, backspace, enter, clear)
-  document.querySelectorAll('.vk-action-key').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      const action = btn.getAttribute('data-action');
-      if (action === 'space') {
-        insertTextAtCursor(promptInput, ' ');
-      } else if (action === 'backspace') {
-        backspaceAtCursor(promptInput);
-      } else if (action === 'enter') {
-        insertTextAtCursor(promptInput, '\n');
-      } else if (action === 'clear') {
-        promptInput.value = '';
-        promptInput.focus();
-        promptInput.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    });
-  });
-
-  if (btnToggleKeyboard) {
-    btnToggleKeyboard.addEventListener('click', toggleVirtualKeyboard);
-  }
-  if (btnCloseKeyboard) {
-    btnCloseKeyboard.addEventListener('click', () => {
-      if (virtualKeyboardPanel) {
-        virtualKeyboardPanel.classList.add('hidden');
-        if (btnToggleKeyboard) btnToggleKeyboard.classList.remove('active');
-        const promptPanel = document.querySelector('.prompt-panel');
-        if (promptPanel) {
-          promptPanel.classList.remove('keyboard-open');
-        }
-      }
-    });
-  }
-
-  if (vkTabs) {
-    vkTabs.addEventListener('click', (e) => {
-      const tabBtn = e.target.closest('.vk-tab-btn');
-      if (tabBtn) {
-        const lang = tabBtn.getAttribute('data-vk-lang');
-        if (lang) renderVirtualKeyboard(lang);
-      }
-    });
-  }
-
-  /**
-   * Universal State Switcher for Output View
-   * Directly sets inline display and toggles classes to guarantee instant, 
-   * cache-immune replacement of "Ready to Generate".
-   */
-  function showOutputState(stateName) {
-    // If 'raw' is requested, gracefully route to unified scratchpad tab
-    if (stateName === 'raw') stateName = 'scratchpad';
-
-    const states = {
-      placeholder: outputPlaceholder,
-      loading: outputLoading,
-      quota: outputQuotaError,
-      rendered: tabRendered,
-      scratchpad: tabScratchpad,
-      corpus: tabCorpus
-    };
-
-    Object.keys(states).forEach(key => {
-      const el = states[key];
-      if (!el) return;
-      if (key === stateName) {
-        el.style.display = 'flex';
-        el.classList.remove('hidden');
-      } else {
-        el.style.display = 'none';
-        el.classList.add('hidden');
-      }
-    });
-
-    if (outputWrapper && (stateName === 'rendered' || stateName === 'scratchpad' || stateName === 'corpus')) {
-      outputWrapper.scrollTop = 0;
-    }
-  }
-
-  // Helper: Strip all '*' symbols and replace with a space
-  function cleanAsterisks(str) {
-    if (!str) return '';
-    return str.replaceAll('*', ' ');
-  }
-
-  // 1. Advanced Model Parameters & Temperature Engine
-  function setTemperature(val) {
-    let num = parseFloat(val);
-    if (isNaN(num)) num = 0.2;
-    num = Math.max(0.0, Math.min(1.0, num));
-    const strVal = (Math.round(num * 100) / 100).toFixed(2);
-
-    if (tempSlider) tempSlider.value = strVal;
-    if (tempNumberInput) tempNumberInput.value = strVal;
-    if (advTempPill) advTempPill.textContent = strVal;
-    if (tempValue) tempValue.textContent = strVal;
-
-    if (tempPresetsList) {
-      tempPresetsList.querySelectorAll('.adv-preset-chip').forEach(chip => {
-        const chipVal = parseFloat(chip.dataset.val);
-        chip.classList.toggle('active', Math.abs(chipVal - num) < 0.01);
-      });
-    }
-  }
-
-  if (btnToggleAdvanced && advancedParamsPopover) {
-    btnToggleAdvanced.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isHidden = advancedParamsPopover.classList.toggle('hidden');
-      btnToggleAdvanced.classList.toggle('active', !isHidden);
-    });
-
-    if (btnCloseAdvanced) {
-      btnCloseAdvanced.addEventListener('click', (e) => {
-        e.stopPropagation();
-        advancedParamsPopover.classList.add('hidden');
-        btnToggleAdvanced.classList.remove('active');
-      });
-    }
-
-    document.addEventListener('click', (e) => {
-      if (!advancedParamsPopover.classList.contains('hidden') &&
-          !advancedParamsPopover.contains(e.target) &&
-          !btnToggleAdvanced.contains(e.target)) {
-        advancedParamsPopover.classList.add('hidden');
-        btnToggleAdvanced.classList.remove('active');
-      }
-    });
-
-    if (tempSlider) {
-      tempSlider.addEventListener('input', (e) => {
-        setTemperature(e.target.value);
-      });
-    }
-
-    if (tempNumberInput) {
-      tempNumberInput.addEventListener('input', (e) => {
-        setTemperature(e.target.value);
-      });
-      tempNumberInput.addEventListener('change', (e) => {
-        setTemperature(e.target.value);
-      });
-    }
-
-    if (tempPresetsList) {
-      tempPresetsList.addEventListener('click', (e) => {
-        const chip = e.target.closest('.adv-preset-chip');
-        if (chip && chip.dataset.val !== undefined) {
-          setTemperature(chip.dataset.val);
-        }
-      });
-    }
-  }
-
-  // 2. Mode Dropdown Selector
-  if (btnModeDropdown && modeDropdownMenu) {
-    btnModeDropdown.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isHidden = modeDropdownMenu.classList.contains('hidden');
-      modeDropdownMenu.classList.toggle('hidden', !isHidden);
-      btnModeDropdown.classList.toggle('open', isHidden);
-      btnModeDropdown.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-    });
-
-    modeDropdownMenu.addEventListener('click', (e) => {
-      const option = e.target.closest('.mode-option');
-      if (!option) return;
-      const selectedMode = option.dataset.mode;
-      updateModeDropdownUI(selectedMode);
-      modeDropdownMenu.classList.add('hidden');
-      btnModeDropdown.classList.remove('open');
-      btnModeDropdown.setAttribute('aria-expanded', 'false');
-    });
-
-    // Close dropdown when clicking outside
-    document.addEventListener('click', (e) => {
-      if (modeDropdownWrapper && !modeDropdownWrapper.contains(e.target)) {
-        modeDropdownMenu.classList.add('hidden');
-        btnModeDropdown.classList.remove('open');
-        btnModeDropdown.setAttribute('aria-expanded', 'false');
-      }
-    });
-
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !modeDropdownMenu.classList.contains('hidden')) {
-        modeDropdownMenu.classList.add('hidden');
-        btnModeDropdown.classList.remove('open');
-        btnModeDropdown.setAttribute('aria-expanded', 'false');
-        btnModeDropdown.focus();
-      }
-    });
-  }
-
-  // 3. Quick Chips
-  quickChips.forEach(chip => {
-    chip.addEventListener('click', () => {
-      promptInput.value = chip.dataset.prompt;
-      if (chip.dataset.mode) {
-        let chipMode = chip.dataset.mode;
-        if (chipMode === 'qa') chipMode = 'qa_general';
-        updateModeDropdownUI(chipMode);
-      }
-      if (advancedParamsPopover) {
-        advancedParamsPopover.classList.add('hidden');
-        if (btnToggleAdvanced) btnToggleAdvanced.classList.remove('active');
-      }
-      promptInput.focus();
-    });
-  });
-
-  // 4. Clear Button (Guarded if removed from UI)
-  if (btnClear) {
-    btnClear.addEventListener('click', () => {
-      promptInput.value = '';
-      hasGenerated = false;
-      showOutputState('placeholder');
-      promptInput.focus();
-    });
-  }
-
-  // 5. Output Tabs Switching
-  outputTabs.addEventListener('click', (e) => {
-    const btn = e.target.closest('.tab-btn');
-    if (!btn) return;
-    outputTabs.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentTab = btn.dataset.tab;
-
-    if (currentTab === 'corpus') {
-      showOutputState('corpus');
-      return;
-    }
-
-    // Only switch tabs if model output has been generated
-    if (hasGenerated) {
-      showOutputState(currentTab);
-    } else {
-      showOutputState('placeholder');
-    }
-  });
-
-  // 6. Keyboard Shortcut: Ctrl + Enter
-  promptInput.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      triggerGeneration();
-    }
-  });
-
-  btnGenerate.addEventListener('click', triggerGeneration);
-
-  function detectInputLanguage(text) {
-    if (!text) return currentLanguage || 'en';
-    // Count only genuinely Pashto-distinctive letters (excluding ئ which is heavily used in Urdu: بتائیں، گائے، بھائی)
-    const psCharMatches = text.match(/[\u069A\u0696\u06BC\u06CD\u06D0\u0685\u0681]/g) || [];
-    const psWordMatches = text.match(/\b(او|په|کې|سره|څنګه|ولې|څه|دی|دغه|ژبه|پوښتنه|زده|کړئ|ورکړئ)\b/g) || [];
-    const psScore = psCharMatches.length * 2 + psWordMatches.length * 3;
-
-    // Distinctive Urdu letters and high-frequency Urdu words
-    const urCharMatches = text.match(/[\u06BA\u06D2\u0679\u0688\u0691\u06C1\u06BE]/g) || [];
-    const urWordMatches = text.match(/\b(اور|کیا|ہے|ہیں|تھا|تھی|تھے|میں|کے|کی|کو|سے|پر|بتائیں|سکھائیں|اردو|کیوں|کہتے)\b/g) || [];
-    const urScore = urCharMatches.length * 2 + urWordMatches.length * 3;
-
-    if (urScore > psScore && urScore > 0) {
-      return 'ur';
-    }
-    if (psScore > urScore && psScore > 0) {
-      return 'ps';
-    }
-
-    const arabicScriptCount = (text.match(/[\u0600-\u06FF]/g) || []).length;
-    const latinCount = (text.match(/[a-zA-Z]/g) || []).length;
-    if (arabicScriptCount > latinCount && arabicScriptCount >= 2) {
-      return currentLanguage === 'ps' ? 'ps' : 'ur';
-    }
-
-    return 'en';
-  }
-
-  // 7. Generation Trigger (Fast Dynamic RAG + Token Streaming)
-  async function triggerGeneration() {
-    const prompt = promptInput.value.trim();
-    if (!prompt) {
-      const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-      showToast(dict.alert_no_prompt || 'Please type or select a prompt first.');
-      promptInput.focus();
-      return;
-    }
-
-    // Set Loading State: replaces "Ready to Generate" with the loading indicator
-    btnGenerate.disabled = true;
-    btnSpinner.classList.add('active');
-    showOutputState('loading');
-
-    // Reset and reveal live streaming container
-    if (streamLiveBox) {
-      streamLiveBox.classList.remove('hidden');
-      if (streamLiveText) streamLiveText.textContent = '';
-      if (streamRagText) {
-        streamRagText.textContent = '⚡ Slicing targeted lexicon (RAG)...';
-      }
-      if (streamStatusText) streamStatusText.textContent = 'Connecting to model...';
-    }
-
-    // Auto-scroll to output panel if on smaller/stacked screens
-    if (outputPanel && (window.innerWidth <= 1024 || outputPanel.getBoundingClientRect().top > 80)) {
-      outputPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    let startTime = Date.now();
-    timerInterval = setInterval(() => {
-      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-      timerText.textContent = `${elapsed}s`;
-    }, 100);
-
-    const inputLang = detectInputLanguage(prompt);
-
+/* ---------- Check ---------- */
+let checkText = "";
+function checkPage() {
+  main.innerHTML = `<div class="narrow stack"><div class="page-head" style="margin:0"><h1>${t("checkTitle")}</h1><p class="muted">${t("checkLead")}</p></div>
+    <form class="panel composer" id="cf"><label class="sr" for="ct">${t("checkTitle")}</label><textarea class="or" id="ct" dir="rtl" lang="oru" maxlength="2000" style="font-family:var(--or);font-size:1.4rem" placeholder="${t("checkPh")}"></textarea>
+    <div class="composer-bar">${kbButton("ct")}<button class="btn primary send" type="submit">${t("checkBtn")}</button></div></form><div id="cr" aria-live="polite"></div></div>`;
+  const box = $("#ct");
+  box.value = checkText;
+  box.oninput = () => { checkText = box.value; };
+  box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cf").requestSubmit(); } };
+  $("#cf").onsubmit = async (e) => {
+    e.preventDefault();
+    if (!box.value.trim()) return box.focus();
+    showKeyboard(null);
     try {
-      const response = await fetch('/api/generate_stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: prompt,
-          temperature: parseFloat(tempNumberInput ? tempNumberInput.value : (tempSlider ? tempSlider.value : 0.2)),
-          mode: currentMode,
-          prompt_lang: inputLang
-        })
-      });
+      const r = await api("/api/check", { text: box.value });
+      if (!$("#cr")) return;
+      $("#cr").innerHTML = `<div class="panel answer"><div class="line">${sentence(r)}${r.errors.length ? `<div class="issues bad">${r.errors.map(issue).join("")}</div>` : `<div class="issues good"><p>${t("checkOk")}</p></div>`}${r.notes.length ? `<div class="issues">${r.notes.map(issue).join("")}</div>` : ""}</div>
+        <div class="answer-foot"><span>${t("tapHint")}</span><button type="button" class="btn" id="cai">${t("fixBtn")}</button></div></div>`;
+      $("#cai").onclick = () => ask(box.value, "check");
+    } catch (err) { if ($("#cr")) $("#cr").innerHTML = `<div class="panel pad">${esc(errorText(err))}</div>`; }
+  };
+}
 
-      if (!response.ok) {
-        throw new Error(`HTTP Error ${response.status}: ${response.statusText}`);
-      }
-
-      // Check for streaming reader support
-      if (!response.body || !response.body.getReader) {
-        throw new Error('Streaming not supported by this browser.');
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let buffer = '';
-      let accumulatedText = '';
-      let streamDone = false;
-      let finalData = null;
-
-      while (!streamDone) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const parts = buffer.split('\n\n');
-        buffer = parts.pop(); // keep trailing incomplete chunk in buffer
-
-        for (const rawEvent of parts) {
-          if (!rawEvent.trim()) continue;
-          let eventType = 'message';
-          let dataStr = '';
-
-          const lines = rawEvent.split('\n');
-          for (const line of lines) {
-            if (line.startsWith('event: ')) {
-              eventType = line.substring(7).trim();
-            } else if (line.startsWith('data: ')) {
-              dataStr = line.substring(6).trim();
-            }
-          }
-
-          if (!dataStr) continue;
-
-          try {
-            const data = JSON.parse(dataStr);
-            if (eventType === 'init') {
-              const count = data.vocab_count || 0;
-              const kw = data.keywords && data.keywords.length ? data.keywords.join(', ') : '';
-              if (data.stage === 'planning') {
-                if (streamRagText) {
-                  streamRagText.textContent = `🧠 English Grounding: Formulating conceptual response & plan...`;
-                }
-                if (streamStatusText) {
-                  streamStatusText.textContent = 'Generating English Semantic Grounding...';
-                }
-              } else {
-                if (streamRagText) {
-                  streamRagText.textContent = `⚡ Dynamic RAG: ${count} Words Filtered (${kw || 'General'})`;
-                }
-                if (streamStatusText) {
-                  streamStatusText.textContent = 'Streaming Authentic Ormuri...';
-                }
-              }
-            } else if (eventType === 'chunk') {
-              accumulatedText += data.text;
-              if (streamLiveText) {
-                streamLiveText.textContent = accumulatedText;
-                streamLiveText.scrollTop = streamLiveText.scrollHeight;
-              }
-            } else if (eventType === 'done') {
-              streamDone = true;
-              finalData = data;
-            } else if (eventType === 'error') {
-              streamDone = true;
-              finalData = data;
-            }
-          } catch (e) {
-            console.warn('[SSE] Event parse error:', e);
-          }
-        }
-      }
-
-      clearInterval(timerInterval);
-
-      if (!finalData || !finalData.success) {
-        const errObj = finalData || {};
-        const isQuota = errObj.is_quota_limit || 
-          (errObj.error && /429|quota|resource_exhausted|rate|limit|cost|credit|exhausted|billing/i.test(errObj.error));
-        
-        if (isQuota) {
-          showOutputState('quota');
-          if (outputPanel && window.innerWidth <= 1024) {
-            outputPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }
+/* ---------- Library ---------- */
+const lib = { works: null, q: "" };
+const cleanTitle = (s) => esc(s);
+async function libraryPage(workId, itemId) {
+  const at = location.hash, stale = () => location.hash !== at;
+  try {
+    if (!workId) {
+      lib.works ||= (await api("/api/corpus")).works;
+      if (stale()) return;
+      main.innerHTML = `<div class="page-head"><h1>${t("libTitle")}</h1><p class="muted">${t("libLead")}</p></div>
+        <div class="search-row" style="grid-template-columns:1fr auto"><label class="sr" for="lq">${t("libPh")}</label><input class="input" id="lq" type="search" dir="auto" autocomplete="off" placeholder="${t("libPh")}" />${kbButton("lq")}</div><div id="lr"></div>`;
+      const box = $("#lq"); let wait, seq = 0;
+      const show = async () => {
+        const mine = ++seq;
+        if (lib.q.trim().length < 2) {
+          $("#lr").innerHTML = `<div class="works">${lib.works.map((w) => `<button type="button" class="panel work" data-w="${w.id}"><h2 dir="auto">${esc(w.title)}</h2><span class="muted small" dir="auto">${esc(w.author)}</span><span class="small" dir="auto">${esc(w.genre)}</span><span class="muted small">${t("parts", { n: num(w.count) })}</span></button>`).join("")}</div>`;
+          $("#lr").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { location.hash = "library/" + b.dataset.w; });
           return;
         }
-        throw new Error(errObj.error || 'Streaming generation failed');
-      }
-
-      const parsed = finalData.parsed || {};
-      const outputLang = finalData.detected_lang || inputLang;
-      
-      // Render Content with clean asterisks and proper language matching
-      renderOrmuriOutput(parsed, outputLang, finalData.english_grounding || '');
-
-      // DIRECTLY REPLACE "Ready to Generate" with the finished output tab
-      if (currentTab === 'corpus') {
-        currentTab = 'rendered';
-        outputTabs.querySelectorAll('.tab-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.tab === 'rendered');
-        });
-      }
-      showOutputState(currentTab);
-
-      // Smooth scroll viewport to output panel if on stacked layout
-      if (outputPanel && window.innerWidth <= 1024) {
-        outputPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-
-    } catch (err) {
-      clearInterval(timerInterval);
-      const isQuotaErr = /429|quota|resource_exhausted|rate|limit|cost|credit|exhausted|billing/i.test(err.message);
-      if (isQuotaErr) {
-        showOutputState('quota');
-        if (outputPanel && window.innerWidth <= 1024) {
-          outputPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      } else {
-        showOutputState('placeholder');
-        alert(`Generation Failed: ${err.message}`);
-      }
-    } finally {
-      if (streamLiveBox) streamLiveBox.classList.add('hidden');
-      btnGenerate.disabled = false;
-      btnSpinner.classList.remove('active');
+        const r = await api("/api/corpus?" + params({ q: lib.q.trim() }));
+        if (mine !== seq || !$("#lr")) return;
+        $("#lr").innerHTML = `<div class="panel pad">${r.hits.map((h) => `<div class="quote"><p class="or" lang="oru">${esc(h.line)}</p><a class="small" dir="auto" href="#library/${h.work}/${encodeURIComponent(h.item)}">${esc(h.work_title)} · ${esc(h.title)}</a></div>`).join("") || `<p class="muted">${t("noHits")}</p>`}</div>`;
+      };
+      box.value = lib.q;
+      box.oninput = () => { lib.q = box.value; clearTimeout(wait); wait = setTimeout(() => show().catch((e) => toast(errorText(e))), 250); };
+      return await show();
     }
-  }
-
-  function renderOrmuriOutput(parsed, queryLang = 'en', groundingFallback = '') {
-    hasGenerated = true;
-
-    // Replace all '*' symbols in the model's response with a space
-    const cleanedOrmuri = cleanAsterisks(parsed.ormuri_text || 'No text extracted');
-    const cleanedRoman = cleanAsterisks(parsed.romanization || '');
-    let cleanedTrans = cleanAsterisks(parsed.translation || '');
-    // Client-side safeguard against heading bleed
-    if (/^\s*#{0,4}\s*Polished\s*Ormuri/i.test(cleanedTrans)) {
-      cleanedTrans = '';
-    }
-    // Client-side recovery if translation was omitted from parsed dictionary but present in raw_text
-    if (!cleanedTrans && parsed.raw_text) {
-      const strippedRaw = parsed.raw_text.replace(/<morphological_scratchpad>[\s\S]*?(?:<\/morphological_scratchpad>|(?=(?:#{1,4}|\*{2,3})\s*(?:Polished|Ormuri)))/gi, '');
-      const match = strippedRaw.match(/(?:^|\n)\s*(?:#{1,4}\s+|\*{2,3}\s*|\d+[\.\)]\s*)[^\n]*(?:Translation|Meaning|Notes|Gloss|Explanation|Breakdown|Analysis|Answer|Summary|ترجمہ|ترجمه|معنی|تشریح|وضاحت|ژباړه|معنا|توضیحات)[^\n]*\n+([\s\S]+)$/i);
-      if (match) {
-        cleanedTrans = cleanAsterisks(match[1].trim());
-      }
-    }
-    if (!cleanedTrans && groundingFallback) {
-      const intentMatch = groundingFallback.match(/DIRECT_INTENT:\s*([^\n]+)/i);
-      if (intentMatch) {
-        cleanedTrans = intentMatch[1].trim();
-      }
-    }
-
-    const cleanedScratchpad = cleanAsterisks(parsed.scratchpad || 'No morphological scratchpad found.');
-    const cleanedRaw = cleanAsterisks(parsed.raw_text || '');
-
-    // 1. Ormuri Text
-    ormuriText.innerHTML = formatProse(cleanedOrmuri);
-
-    // 2. Romanization
-    if (cleanedRoman) {
-      romanText.innerHTML = formatProse(cleanedRoman);
-      cardRomanization.style.display = 'block';
-    } else {
-      cardRomanization.style.display = 'none';
-    }
-
-    // 3. Translation Box (Dynamic Language Matching)
-    if (cleanedTrans) {
-      transText.innerHTML = formatProse(cleanedTrans);
-      cardTranslation.style.display = 'block';
-
-      const cardTransTag = document.getElementById('cardTransTag');
-      const lang = parsed.detected_lang || queryLang || detectInputLanguage(cleanedTrans);
-
-      if (lang === 'ur') {
-        if (cardTransTag) cardTransTag.textContent = 'اردو ترجمہ و تشریح (Urdu Translation)';
-        transText.setAttribute('dir', 'rtl');
-        transText.style.textAlign = 'right';
-        transText.style.fontFamily = 'var(--font-urdu), "Noto Nastaliq Urdu", serif';
-      } else if (lang === 'ps') {
-        if (cardTransTag) cardTransTag.textContent = 'د پښتو ژباړه او تشریح (Pashto Translation)';
-        transText.setAttribute('dir', 'rtl');
-        transText.style.textAlign = 'right';
-        transText.style.fontFamily = 'var(--font-arabic), "Amiri", "Pashto", serif';
-      } else {
-        if (cardTransTag) cardTransTag.textContent = 'English Translation & Notes';
-        transText.setAttribute('dir', 'ltr');
-        transText.style.textAlign = 'left';
-        transText.style.fontFamily = 'var(--font-sans)';
-      }
-    } else {
-      cardTranslation.style.display = 'none';
-    }
-
-    // 4. Scratchpad (Decomposition)
-    scratchpadContent.textContent = cleanedScratchpad || 'No morphological scratchpad generated.';
-
-    // 5. Raw output (Strip morphological_scratchpad so scratchpad is NOT duplicated)
-    let cleanedRawWithoutScratchpad = cleanedRaw
-      .replace(/<morphological_scratchpad>[\s\S]*?<\/morphological_scratchpad>/gi, '')
-      .trim();
-    rawContent.textContent = cleanedRawWithoutScratchpad || cleanedRaw;
-  }
-
-  function formatProse(text) {
-    if (!text) return '';
-    return cleanAsterisks(text)
-      .replace(/^\s*#{1,4}\s+/gm, '')
-      .split('\n\n')
-      .map(p => p.trim())
-      .filter(p => p.length > 0)
-      .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
-      .join('');
-  }
-
-  function escapeHtml(str) {
-    return str.replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-  }
-
-  // 8. Copy to Clipboard Utility
-  window.copyCard = (elementId) => {
-    const el = document.getElementById(elementId);
-    if (!el) return;
-    const textToCopy = el.innerText;
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-      showToast(dict.copied_toast || 'Copied to clipboard! ✓');
-    }).catch(err => {
-      console.error('Copy failed:', err);
-    });
-  };
-
-  document.getElementById('btnCopyText').addEventListener('click', () => {
-    const activeText = ormuriText.innerText;
-    if (activeText) {
-      navigator.clipboard.writeText(activeText).then(() => {
-        const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-        showToast(dict.ormuri_copied_toast || 'Ormuri text copied! ✓');
-      });
-    }
-  });
-
-  // Support / Account Copying
-  window.copySupportAccount = () => {
-    const iban = "PK62ASCM0001143230003241";
-    navigator.clipboard.writeText(iban).then(() => {
-      const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-      showToast(dict.account_copied_toast || 'Account details copied: PK62ASCM0001143230003241 (ALI SHER KHAN BURKI) ✓');
-    }).catch(() => {
-      prompt("Copy Account Number / IBAN:", iban);
-    });
-  };
-
-  window.resetToPlaceholder = () => {
-    hasGenerated = false;
-    showOutputState('placeholder');
-    promptInput.focus();
-  };
-
-  function showToast(message) {
-    const toast = document.createElement('div');
-    toast.className = 'toast-notification';
-    toast.textContent = message;
-    document.body.appendChild(toast);
-    setTimeout(() => {
-      toast.classList.add('toast-fadeout');
-      setTimeout(() => toast.remove(), 300);
-    }, 2500);
-  }
-
-  // 9. Lexicon Explorer Drawer
-  // 9. Lexicon Explorer Drawer (Full 6,657-Word Database with Infinite Scroll & Instant Search)
-  let lexiconOffset = 0;
-  const lexiconLimit = 100;
-  let lexiconTotal = 0;
-  let lexiconHasMore = false;
-  let lexiconLoading = false;
-  let currentLexiconQuery = '';
-  let loadedCount = 0;
-
-  btnOpenLexicon.addEventListener('click', () => {
-    lexiconDrawer.classList.add('open');
-    if (!loadedCount) {
-      fetchLexicon('', true);
-    }
-    lexiconSearchInput.focus();
-  });
-
-  btnCloseLexicon.addEventListener('click', () => {
-    lexiconDrawer.classList.remove('open');
-  });
-
-  lexiconSearchInput.addEventListener('input', (e) => {
-    clearTimeout(lexiconDebounce);
-    lexiconDebounce = setTimeout(() => {
-      fetchLexicon(e.target.value.trim(), true);
-    }, 250);
-  });
-
-  posFilters.addEventListener('click', (e) => {
-    if (e.target.classList.contains('pos-chip')) {
-      posFilters.querySelectorAll('.pos-chip').forEach(c => c.classList.remove('active'));
-      e.target.classList.add('active');
-      activePosFilter = e.target.dataset.pos;
-      fetchLexicon(lexiconSearchInput.value.trim(), true);
-    }
-  });
-
-  if (btnLoadAllLexicon) {
-    btnLoadAllLexicon.addEventListener('click', () => {
-      loadAllRemainingLexicon();
-    });
-  }
-
-  // Infinite Scroll on Lexicon Drawer
-  lexiconResults.addEventListener('scroll', () => {
-    if (lexiconLoading || !lexiconHasMore) return;
-    const threshold = 350;
-    if (lexiconResults.scrollTop + lexiconResults.clientHeight >= lexiconResults.scrollHeight - threshold) {
-      fetchLexicon(currentLexiconQuery, false);
-    }
-  });
-
-  window.loadMoreLexicon = () => {
-    fetchLexicon(currentLexiconQuery, false);
-  };
-
-  async function fetchLexicon(query, reset = false) {
-    if (lexiconLoading) return;
-    lexiconLoading = true;
-
-    if (reset) {
-      lexiconOffset = 0;
-      loadedCount = 0;
-      currentLexiconQuery = query;
-      lexiconResults.innerHTML = '<div style="color: #64748B; padding: 2rem; text-align: center;"><div class="lex-spinner-sm" style="margin: 0 auto 0.75rem;"></div>Searching full database (6,657 words)...</div>';
-      lexiconResults.scrollTop = 0;
-      if (lexStatusText) lexStatusText.textContent = 'Searching full dictionary...';
-      if (btnLoadAllLexicon) btnLoadAllLexicon.classList.add('hidden');
-    } else {
-      updateSentinel(true);
-    }
-
-    try {
-      const url = `/api/lexicon?q=${encodeURIComponent(query)}&pos=${encodeURIComponent(activePosFilter)}&offset=${lexiconOffset}&limit=${lexiconLimit}`;
-      const res = await fetch(url);
-      const data = await res.json();
-
-      lexiconTotal = data.total_matches || 0;
-      lexiconHasMore = Boolean(data.has_more);
-      const results = data.results || [];
-      lexiconOffset += results.length;
-      loadedCount += results.length;
-
-      if (reset) {
-        lexiconResults.innerHTML = '';
-      }
-
-      renderLexiconChunk(results, reset);
-
-      // Update Status Bar
-      if (lexStatusText) {
-        if (lexiconTotal === 0) {
-          lexStatusText.innerHTML = `No words found matching <strong>"${escapeHtml(query)}"</strong>`;
-        } else if (lexiconTotal <= loadedCount) {
-          lexStatusText.innerHTML = `Showing all <strong>${lexiconTotal.toLocaleString()}</strong> words`;
-        } else {
-          lexStatusText.innerHTML = `Showing <strong>${loadedCount.toLocaleString()}</strong> of <strong>${lexiconTotal.toLocaleString()}</strong> words`;
-        }
-      }
-
-      if (btnLoadAllLexicon) {
-        if (lexiconHasMore && (lexiconTotal - loadedCount) <= 2500) {
-          btnLoadAllLexicon.textContent = `Load All (${(lexiconTotal - loadedCount).toLocaleString()} more)`;
-          btnLoadAllLexicon.classList.remove('hidden');
-        } else {
-          btnLoadAllLexicon.classList.add('hidden');
-        }
-      }
-
-      updateSentinel(false);
-
-    } catch (e) {
-      if (reset) {
-        lexiconResults.innerHTML = `<div style="color: #EF4444; padding: 1.5rem; text-align: center;">Failed to load words: ${e.message}</div>`;
-      }
-      updateSentinel(false);
-    } finally {
-      lexiconLoading = false;
-    }
-  }
-
-  function renderLexiconChunk(items, isReset) {
-    if (!items.length) {
-      if (isReset) {
-        lexiconResults.innerHTML = '<div style="color: #64748B; padding: 2.5rem 1rem; text-align: center;"><div style="font-size: 2rem; margin-bottom: 0.5rem;">🔍</div>No words match your search or filter.</div>';
-      }
-      return;
-    }
-
-    const html = items.map(item => `
-      <div class="lexicon-item" onclick="insertWordToPrompt('${escapeHtml(item.word)}')">
-        <div class="lex-top">
-          <span class="lex-word">${item.word}</span>
-          <span class="lex-ipa">[${item.ipa || ''}]</span>
-          <span class="lex-pos">${item.pos || 'N/A'}</span>
-        </div>
-        <div class="lex-gloss">${escapeHtml(item.gloss || item.meaning || '')}</div>
-      </div>
-    `).join('');
-
-    lexiconResults.insertAdjacentHTML('beforeend', html);
-  }
-
-  function updateSentinel(isLoading) {
-    let sentinel = document.getElementById('lexSentinel');
-    if (!sentinel) {
-      sentinel = document.createElement('div');
-      sentinel.id = 'lexSentinel';
-      sentinel.className = 'lex-bottom-sentinel';
-      lexiconResults.appendChild(sentinel);
-    }
-
-    if (isLoading) {
-      sentinel.innerHTML = '<div class="lex-spinner-sm"></div><span>Loading more words...</span>';
-      sentinel.style.display = 'flex';
-    } else if (lexiconHasMore) {
-      sentinel.innerHTML = `
-        <button class="btn-load-more" onclick="window.loadMoreLexicon()">
-          Load More Words (${loadedCount} of ${lexiconTotal.toLocaleString()})
-        </button>
-      `;
-      sentinel.style.display = 'flex';
-    } else {
-      if (loadedCount > 0) {
-        sentinel.innerHTML = `<span>✓ All ${lexiconTotal.toLocaleString()} words loaded</span>`;
-        sentinel.style.display = 'flex';
-      } else {
-        sentinel.style.display = 'none';
-      }
-    }
-  }
-
-  async function loadAllRemainingLexicon() {
-    if (lexiconLoading || !lexiconHasMore) return;
-    lexiconLoading = true;
-    updateSentinel(true);
-
-    try {
-      const remainingLimit = lexiconTotal - loadedCount + 50;
-      const url = `/api/lexicon?q=${encodeURIComponent(currentLexiconQuery)}&pos=${encodeURIComponent(activePosFilter)}&offset=${lexiconOffset}&limit=${remainingLimit}`;
-      const res = await fetch(url);
-      const data = await res.json();
-
-      const results = data.results || [];
-      lexiconOffset += results.length;
-      loadedCount += results.length;
-      lexiconHasMore = false;
-
-      renderLexiconChunk(results, false);
-
-      if (lexStatusText) {
-        lexStatusText.innerHTML = `Showing all <strong>${loadedCount.toLocaleString()}</strong> words`;
-      }
-      if (btnLoadAllLexicon) {
-        btnLoadAllLexicon.classList.add('hidden');
-      }
-
-      updateSentinel(false);
-    } catch (e) {
-      showToast(`Error loading remaining words: ${e.message}`);
-      updateSentinel(false);
-    } finally {
-      lexiconLoading = false;
-    }
-  }
-
-  window.insertWordToPrompt = (word) => {
-    promptInput.value += ` ${word} `;
-    const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-    showToast(`"${word}" ${dict.word_inserted || 'inserted into prompt!'}`);
-    promptInput.focus();
-  };
-
-  // 10. Grammar Cheat Sheet Modal
-  btnOpenGrammar.addEventListener('click', () => {
-    grammarModal.classList.remove('hidden');
-  });
-
-  btnCloseGrammar.addEventListener('click', () => {
-    grammarModal.classList.add('hidden');
-  });
-
-  grammarModal.addEventListener('click', (e) => {
-    if (e.target === grammarModal) {
-      grammarModal.classList.add('hidden');
-    }
-  });
-
-  // 11. Support & Donation Modal
-  if (btnOpenSupport && supportModal) {
-    btnOpenSupport.addEventListener('click', () => {
-      supportModal.classList.remove('hidden');
-    });
-
-    if (btnCloseSupport) {
-      btnCloseSupport.addEventListener('click', () => {
-        supportModal.classList.add('hidden');
-      });
-    }
-
-    supportModal.addEventListener('click', (e) => {
-      if (e.target === supportModal) {
-        supportModal.classList.add('hidden');
-      }
-    });
-  }
-
-  // 12. Language Selection Modal Listeners
-  if (btnOpenLang) {
-    btnOpenLang.addEventListener('click', openLanguageModal);
-  }
-  if (btnCloseLang) {
-    btnCloseLang.addEventListener('click', closeLanguageModal);
-  }
-  if (langModal) {
-    langModal.addEventListener('click', (e) => {
-      if (e.target === langModal) closeLanguageModal();
-    });
-  }
-
-  langCards.forEach(card => {
-    card.addEventListener('click', () => {
-      const selectedLang = card.getAttribute('data-lang');
-      if (selectedLang) {
-        applyLanguage(selectedLang, true);
-        sessionStorage.setItem('ormuri_lang_chosen_session', '1');
-        closeLanguageModal();
-      }
-    });
-  });
-
-  // Header Three-Dotted Overflow Menu Controller
-  if (btnHeaderMenu && headerMenuDropdown) {
-    btnHeaderMenu.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isHidden = headerMenuDropdown.classList.contains('hidden');
-      headerMenuDropdown.classList.toggle('hidden', !isHidden);
-      btnHeaderMenu.classList.toggle('open', isHidden);
-      btnHeaderMenu.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
-    });
-
-    headerMenuDropdown.addEventListener('click', (e) => {
-      if (e.target.closest('.header-menu-item')) {
-        headerMenuDropdown.classList.add('hidden');
-        btnHeaderMenu.classList.remove('open');
-        btnHeaderMenu.setAttribute('aria-expanded', 'false');
-      }
-    });
-
-    document.addEventListener('click', (e) => {
-      if (headerMenuWrapper && !headerMenuWrapper.contains(e.target)) {
-        headerMenuDropdown.classList.add('hidden');
-        btnHeaderMenu.classList.remove('open');
-        btnHeaderMenu.setAttribute('aria-expanded', 'false');
-      }
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !headerMenuDropdown.classList.contains('hidden')) {
-        headerMenuDropdown.classList.add('hidden');
-        btnHeaderMenu.classList.remove('open');
-        btnHeaderMenu.setAttribute('aria-expanded', 'false');
-      }
-    });
-  }
-
-  // 13. Unabridged 10-Work Primary Corpus Archive Controller
-  function initCorpusViewer() {
-    if (!window.CORPUS_DATA || !corpusSubtabsBar) return;
-
-    const works = window.CORPUS_DATA;
-    const workKeys = Object.keys(works);
-    if (!workKeys.length) return;
-
-    // Build the sub-tab buttons
-    corpusSubtabsBar.innerHTML = '';
-    workKeys.forEach(key => {
-      const w = works[key];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `corpus-subtab-btn ${key === activeCorpusWork ? 'active' : ''}`;
-      btn.dataset.work = key;
-      btn.setAttribute('role', 'tab');
-      btn.setAttribute('aria-selected', key === activeCorpusWork ? 'true' : 'false');
-      
-      // Clean short label for button
-      const shortTitle = w.title.split('(')[0].replace(/Novel|Collection|Archive|Anthology|Illustrated/gi, '').trim();
-      const badgeCount = (w.badge || '').split(' ')[0];
-
-      btn.innerHTML = `
-        <span class="subtab-icon">${w.icon || '📄'}</span>
-        <span class="subtab-name">${escapeHtml(shortTitle)}</span>
-        <span class="subtab-count">${escapeHtml(badgeCount)}</span>
-      `;
-      btn.addEventListener('click', () => {
-        selectCorpusWork(key);
-      });
-      corpusSubtabsBar.appendChild(btn);
-    });
-
-    // Sub-tab selection function
-    window.selectCorpusWork = function(workKey) {
-      activeCorpusWork = workKey;
-      corpusRenderedCount = 40;
-      if (corpusSearchInput) {
-        corpusSearchInput.value = '';
-        if (btnClearCorpusSearch) btnClearCorpusSearch.classList.add('hidden');
-      }
-
-      // Update active sub-tab styling
-      corpusSubtabsBar.querySelectorAll('.corpus-subtab-btn').forEach(btn => {
-        const isActive = btn.dataset.work === workKey;
-        btn.classList.toggle('active', isActive);
-        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        if (isActive) {
-          btn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-        }
-      });
-
-      renderCorpusWork(workKey);
-    };
-
-    // Live search input handling with instant filtering
-    if (corpusSearchInput) {
-      corpusSearchInput.addEventListener('input', (e) => {
-        clearTimeout(corpusSearchDebounce);
-        const q = e.target.value.trim();
-        if (btnClearCorpusSearch) {
-          btnClearCorpusSearch.classList.toggle('hidden', !q);
-        }
-        corpusSearchDebounce = setTimeout(() => {
-          corpusRenderedCount = 40;
-          renderCorpusWork(activeCorpusWork, q);
-        }, 150);
-      });
-    }
-
-    if (btnClearCorpusSearch) {
-      btnClearCorpusSearch.addEventListener('click', () => {
-        corpusSearchInput.value = '';
-        btnClearCorpusSearch.classList.add('hidden');
-        corpusRenderedCount = 40;
-        renderCorpusWork(activeCorpusWork, '');
-        corpusSearchInput.focus();
-      });
-    }
-
-    // Connect top navbar button and modal CTA button
-    if (btnOpenCorpusNav) {
-      btnOpenCorpusNav.addEventListener('click', () => {
-        openCorpusArchiveTab();
-      });
-    }
-    if (btnOpenCorpusFromModal) {
-      btnOpenCorpusFromModal.addEventListener('click', () => {
-        if (grammarModal) grammarModal.classList.add('hidden');
-        openCorpusArchiveTab();
-      });
-    }
-
-    // Initial render of first work (Novel Prechaak)
-    renderCorpusWork(activeCorpusWork);
-  }
-
-  function openCorpusArchiveTab() {
-    outputTabs.querySelectorAll('.tab-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.tab === 'corpus');
-    });
-    currentTab = 'corpus';
-    showOutputState('corpus');
-    if (outputPanel && (window.innerWidth <= 1024 || outputPanel.getBoundingClientRect().top > 80)) {
-      outputPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
-
-  function renderCorpusWork(workKey, filterQuery = '') {
-    if (!window.CORPUS_DATA || !corpusWorkMeta || !corpusItemsStream) return;
-    const w = window.CORPUS_DATA[workKey];
-    if (!w) return;
-
-    // Filter items
-    let filteredItems = w.items || [];
-    if (filterQuery) {
-      const qLower = filterQuery.toLowerCase();
-      filteredItems = filteredItems.filter(item => 
-        (item.title && item.title.toLowerCase().includes(qLower)) ||
-        (item.text && item.text.toLowerCase().includes(qLower))
-      );
-    }
-
-    // Render Work Meta Header Card
-    corpusWorkMeta.innerHTML = `
-      <div class="work-meta-card">
-        <div class="work-meta-top">
-          <div class="work-meta-header">
-            <span class="work-meta-icon">${w.icon || '📚'}</span>
-            <div class="work-meta-titles">
-              <h3 class="work-meta-title">${escapeHtml(w.title)}</h3>
-              <div class="work-meta-sub">
-                <span class="work-meta-author">✍️ ${escapeHtml(w.author)}</span>
-                <span class="work-meta-badge">${escapeHtml(w.badge)}</span>
-              </div>
-            </div>
-          </div>
-          <div class="work-meta-genre-pill">${escapeHtml(w.genre)}</div>
-        </div>
-        <p class="work-meta-desc">${escapeHtml(w.desc)}</p>
-        <div class="work-meta-stats-row">
-          <span class="corpus-stats-count">
-            ${filterQuery ? `Found <strong>${filteredItems.length}</strong> matching entries for "${escapeHtml(filterQuery)}"` : `Showing <strong>${Math.min(corpusRenderedCount, filteredItems.length)}</strong> of <strong>${w.items.length}</strong> entries`}
-          </span>
-          ${workKey === 'dict' ? `
-            <button class="btn btn-primary btn-sm btn-open-dict-drawer" onclick="document.getElementById('btnOpenLexicon').click()">
-              🔍 Open Full Dictionary Drawer (6,657 Words)
-            </button>
-          ` : ''}
-        </div>
-      </div>
-    `;
-
-    // Render Items
-    corpusItemsStream.innerHTML = '';
-    if (!filteredItems.length) {
-      corpusItemsStream.innerHTML = `
-        <div class="corpus-empty-state">
-          <div class="corpus-empty-icon">🔍</div>
-          <h4>No matches found for "${escapeHtml(filterQuery)}"</h4>
-          <p>Try searching for a different word in Ormuri, Urdu, or English, or clear the search filter.</p>
-        </div>
-      `;
-      return;
-    }
-
-    const itemsToDisplay = filteredItems.slice(0, corpusRenderedCount);
-    const fragment = document.createDocumentFragment();
-
-    itemsToDisplay.forEach((item, index) => {
-      const card = document.createElement('div');
-      card.className = 'corpus-item-card';
-
-      const cleanTxt = cleanAsterisks(item.text);
-      
-      card.innerHTML = `
-        <div class="corpus-card-header">
-          <div class="corpus-card-tag-group">
-            <span class="corpus-item-num">${item.num ? '#' + item.num : '#' + (index + 1)}</span>
-            <span class="corpus-item-title">${escapeHtml(item.title)}</span>
-          </div>
-          <div class="corpus-item-actions">
-            <button class="btn-corpus-action btn-copy-corpus" title="Copy text to clipboard">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-              <span>Copy</span>
-            </button>
-            <button class="btn-corpus-action btn-insert-corpus" title="Insert excerpt into Prompt Formulation">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="15 3 21 3 21 9"></polyline>
-                <line x1="10" y1="14" x2="21" y2="3"></line>
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-              </svg>
-              <span>Prompt</span>
-            </button>
-          </div>
-        </div>
-        <div class="corpus-item-body" dir="rtl">
-          ${formatCorpusText(cleanTxt)}
-        </div>
-      `;
-
-      // Copy Action
-      card.querySelector('.btn-copy-corpus').addEventListener('click', () => {
-        navigator.clipboard.writeText(cleanTxt).then(() => {
-          showToast(`Copied excerpt from ${item.title}! ✓`);
-        }).catch(() => {
-          prompt('Copy text:', cleanTxt);
-        });
-      });
-
-      // Insert Action
-      card.querySelector('.btn-insert-corpus').addEventListener('click', () => {
-        insertCorpusExcerptIntoPrompt(cleanTxt, w.title, item.title);
-      });
-
-      fragment.appendChild(card);
-    });
-
-    corpusItemsStream.appendChild(fragment);
-
-    // If there are more items to show, add "Load More" button
-    if (filteredItems.length > corpusRenderedCount) {
-      const loadMoreContainer = document.createElement('div');
-      loadMoreContainer.className = 'corpus-load-more-container';
-      const remaining = filteredItems.length - corpusRenderedCount;
-      const nextBatch = Math.min(60, remaining);
-      loadMoreContainer.innerHTML = `
-        <button class="btn btn-secondary btn-corpus-load-more">
-          ⬇️ Load Next ${nextBatch} Entries (${remaining} Remaining)
-        </button>
-      `;
-      loadMoreContainer.querySelector('button').addEventListener('click', () => {
-        corpusRenderedCount += 60;
-        renderCorpusWork(workKey, filterQuery);
-      });
-      corpusItemsStream.appendChild(loadMoreContainer);
-    }
-  }
-
-  function formatCorpusText(text) {
-    if (!text) return '';
-    return text.split('\n')
-      .map(line => line.trim())
-      .filter(line => line.length > 0)
-      .map(line => {
-        let extraCls = '';
-        if (line.startsWith('مثال') || line.startsWith('مثاله') || line.includes('مثال:')) {
-          extraCls = ' corpus-example-line';
-        } else if (line.startsWith('مطلب') || line.startsWith('ته په') || line.startsWith('ته پۀ') || line.startsWith('لفظي معنۀ') || line.startsWith('محاورۀ') || line.startsWith('محاورتاً') || line.startsWith('اصل مطلب')) {
-          extraCls = ' corpus-meaning-line';
-        } else if (line.startsWith('【') || line.startsWith('[')) {
-          extraCls = ' corpus-section-badge';
-        }
-        return `<div class="corpus-text-line${extraCls}">${escapeHtml(line)}</div>`;
-      })
-      .join('');
-  }
-
-  function insertCorpusExcerptIntoPrompt(text, workTitle, itemTitle) {
-    const cleanSnippet = text.slice(0, 150).replace(/\n/g, ' ').trim();
-    const formatted = `Translate and explain in authentic Ormuri from ${workTitle} (${itemTitle}): "${cleanSnippet}"`;
-    promptInput.value = formatted;
-    promptInput.focus();
-    showToast(`Inserted "${itemTitle}" into Prompt Formulation! ✓`);
-    if (window.innerWidth <= 1024) {
-      const promptPanel = document.querySelector('.prompt-panel');
-      if (promptPanel) promptPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
-
-  // 14. Dynamic System Status Sync
-  async function fetchSystemStatus() {
-    try {
-      const res = await fetch('/api/status');
-      if (!res.ok) return;
-      const data = await res.json();
-      
-      const badgeModel = document.getElementById('badgeModel');
-      if (badgeModel && data.model) {
-        badgeModel.textContent = `${data.model} (Cached)`;
-      }
-
-      const badgeKb = document.getElementById('badgeKb');
-      if (badgeKb && data.kb_tokens) {
-        const tokensFmt = Number(data.kb_tokens).toLocaleString();
-        const charsFmt = data.kb_characters ? `${(data.kb_characters / 1000000).toFixed(1)}M Chars` : '2.0M Chars';
-        badgeKb.textContent = `📚 ${tokensFmt} Tokens (${charsFmt})`;
-      }
-
-      const lexiconBtnText = document.getElementById('lexiconBtnText');
-      if (lexiconBtnText && data.lexicon_entries) {
-        const countFmt = Number(data.lexicon_entries).toLocaleString();
-        const dict = TRANSLATIONS[currentLanguage] || TRANSLATIONS.en;
-        const wordLabel = currentLanguage === 'ps' ? 'کلمې' : (currentLanguage === 'ur' ? 'الفاظ' : 'Words');
-        lexiconBtnText.innerHTML = `<span class="btn-label" data-i18n="btn_lexicon">${dict.btn_lexicon}</span> <span class="btn-count">(${countFmt} ${wordLabel})</span>`;
-      }
-
-      const lexiconTotalPill = document.getElementById('lexiconTotalPill');
-      if (lexiconTotalPill && data.lexicon_entries) {
-        const countFmt = Number(data.lexicon_entries).toLocaleString();
-        const wordLabel = currentLanguage === 'ps' ? 'کلمې' : (currentLanguage === 'ur' ? 'الفاظ' : 'Words');
-        lexiconTotalPill.textContent = `${countFmt} ${wordLabel}`;
-      }
-    } catch (err) {
-      console.warn('Could not sync status:', err);
-    }
-  }
-
-  // Initial State Setup
-  showOutputState('placeholder');
-
-  // Language Setup & First-time Auto-Open Modal
-  const savedLang = localStorage.getItem('ormuri_app_lang');
-  const sessionChosen = sessionStorage.getItem('ormuri_lang_chosen_session');
-
-  if (savedLang && TRANSLATIONS[savedLang]) {
-    applyLanguage(savedLang, false);
-  } else {
-    applyLanguage('en', false);
-  }
-
-  fetchSystemStatus();
-  initCorpusViewer();
-
-  // Child-friendly auto-open modal whenever opening the application
-  if (!sessionChosen) {
-    setTimeout(() => {
-      openLanguageModal();
-    }, 200);
-  }
-
-  // ========================================================================
-  // Progressive Web App (PWA) — Service Worker Registration & Install Flow
-  // ========================================================================
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js')
-        .then((reg) => {
-          console.log('[PWA] Service Worker registered successfully (scope: ' + reg.scope + ')');
-        })
-        .catch((err) => {
-          console.warn('[PWA] Service Worker registration failed:', err);
-        });
-    });
-  }
-
-  // Capture install prompt for supported mobile & desktop browsers
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    if (btnInstallPwa) {
-      btnInstallPwa.classList.remove('hidden');
-    }
-  });
-
-  if (btnInstallPwa) {
-    btnInstallPwa.addEventListener('click', async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice && choice.outcome === 'accepted') {
-          console.log('[PWA] User accepted installation prompt');
-          btnInstallPwa.classList.add('hidden');
-        }
-        deferredInstallPrompt = null;
-      } else {
-        // Fallback for iOS Safari or manual installation instructions
-        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        if (isIos) {
-          const iosMsgs = {
-            en: 'To install on iPhone/iPad: tap the Share button (⎋) in Safari and select "Add to Home Screen" (➕)',
-            ur: 'آئی فون پر انسٹال کرنے کے لیے: سفاری میں شیئر بٹن (⎋) دبائیں اور "Add to Home Screen" منتخب کریں۔',
-            ps: 'په آیفون کې د انسټال لپاره: په سفاري کې د Share تڼۍ (⎋) کېکاږئ او "Add to Home Screen" وټاکئ.'
-          };
-          showToast(iosMsgs[currentLanguage] || iosMsgs.en);
-        } else {
-          showToast('To install: click the Install icon (📲) in your browser address bar.');
-        }
-      }
-    });
-  }
-
-  window.addEventListener('appinstalled', () => {
-    console.log('[PWA] Ormuri AI installed successfully');
-    if (btnInstallPwa) {
-      btnInstallPwa.classList.add('hidden');
-    }
-    showToast('Ormuri AI installed successfully! ✓');
-  });
-
-  // Handle shortcut action URL parameters
-  const pwaUrlParams = new URLSearchParams(window.location.search);
-  const pwaOpen = pwaUrlParams.get('open');
-  if (pwaOpen === 'lexicon' && btnOpenLexicon) {
-    setTimeout(() => btnOpenLexicon.click(), 450);
-  } else if (pwaOpen === 'corpus' && btnOpenCorpusNav) {
-    setTimeout(() => btnOpenCorpusNav.click(), 450);
-  }
-
-});
+    const w = await api("/api/corpus?" + params({ work: workId }));
+    if (stale()) return;
+    const i = Math.max(0, w.items.findIndex((x) => String(x.id) === itemId)), item = w.items[i];
+    const text = await api("/api/corpus?" + params({ work: workId, item: item.id }));
+    if (stale()) return;
+    const go = (n) => `#library/${workId}/${encodeURIComponent(w.items[n].id)}`;
+    const nav = `<div class="reader-nav">${i ? `<a class="btn" href="${go(i - 1)}">${t("prev")}</a>` : "<span></span>"}<select class="select" aria-label="${t("parts", { n: "" })}">${w.items.map((x, n) => `<option value="${n}" ${n === i ? "selected" : ""}>${cleanTitle(x.title)}</option>`).join("")}</select>${i < w.items.length - 1 ? `<a class="btn" href="${go(i + 1)}">${t("next")}</a>` : "<span></span>"}</div>`;
+    main.innerHTML = `<div class="narrow stack"><p><a href="#library">${t("allWorks")}</a></p><div class="page-head" style="margin:0"><h1 dir="auto">${esc(w.title)}</h1><p class="muted" dir="auto">${esc(w.author)}</p><p class="small" dir="auto">${esc(w.desc)}</p></div>
+      ${nav}<article class="panel pad"><h2 dir="auto" style="margin-bottom:.5rem">${esc(item.title)}</h2><div class="reader" lang="oru">${esc(text.text)}</div></article></div>`;
+    $(".reader-nav select").onchange = (e) => { location.hash = go(+e.target.value).slice(1); };
+  } catch (e) { if (!stale()) main.innerHTML = `<div class="panel pad">${esc(errorText(e))}</div>`; }
+}
+
+/* ---------- About ---------- */
+let info = null;
+function aboutPage() {
+  const iban = "PK62ASCM0001143230003241";
+  main.innerHTML = `<div class="narrow stack"><div class="page-head" style="margin:0"><h1>${t("about")}</h1><p>${t("aboutLead")}</p></div>
+    <section class="panel pad stack"><h2>${t("how")}</h2><p>${t("howText", { w: info ? num(info.running_words) : "200,000+" })}</p></section>
+    <section class="panel pad stack"><h2>${t("support")}</h2><p>${t("supportText")}</p><dl class="dl"><dt>${t("bank")}</dt><dd>Askari Bank Limited (ASCM)</dd><dt>${t("account")}</dt><dd>ALI SHER KHAN BURKI</dd><dt>IBAN</dt><dd class="iban">${iban}</dd></dl><p><button type="button" class="btn primary" id="iban">${I.copy}${t("copyIban")}</button></p></section></div>`;
+  $("#iban").onclick = () => copy(iban);
+}
+
+/* ---------- shell ---------- */
+const PAGES = { ask: askPage, dictionary: dictionaryPage, grammar: grammarPage, check: checkPage, library: libraryPage, about: aboutPage };
+let current = "";
+function markTab() {
+  document.querySelectorAll("#tabs a").forEach((a) => a.hash === "#" + current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+function route() {
+  const [page, ...rest] = location.hash.slice(1).split("/");
+  const name = PAGES[page] ? page : "ask", same = name === current && ["dictionary", "grammar"].includes(name);
+  closePop(); showKeyboard(null);
+  document.title = `${t(name)} · Ormuri AI`;
+  current = name;
+  markTab();
+  if (!same) { main.innerHTML = ""; scrollTo(0, 0); }
+  PAGES[name](...rest.map((x) => name === "ask" ? x : decodeURIComponent(x)));
+}
+function shell() {
+  root.lang = lang; root.dir = lang === "en" ? "ltr" : "rtl";
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
+  $("#lang").value = lang;
+  $("#theme").innerHTML = I.theme; $("#theme").title = t("theme"); $("#theme").setAttribute("aria-label", t("theme"));
+  $("#tabs").innerHTML = ["ask", "dictionary", "grammar", "check", "library"].map((p) => `<a href="#${p}">${I[p]}<span>${t(p)}</span></a>`).join("");
+  $("#foot").innerHTML = `<div><span>${info ? t("foot", { e: num(info.entries), v: info.verbs, t: info.works }) : ""}</span><a href="#about">${t("about")}</a></div>`;
+}
+$("#lang").onchange = (e) => { lang = e.target.value; try { localStorage.setItem("ormuri_app_lang", lang); } catch { /* private mode */ } current = ""; main.innerHTML = ""; shell(); route(); };
+$("#theme").onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("ormuri_theme", root.dataset.theme); } catch { /* private mode */ }
+};
+let installer = null;
+const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone;
+if (ios) $("#install").classList.remove("hidden");
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installer = e; $("#install").classList.remove("hidden"); });
+addEventListener("appinstalled", () => $("#install").classList.add("hidden"));
+$("#install").onclick = () => { if (installer) { installer.prompt(); installer = null; $("#install").classList.add("hidden"); } else toast(t("installIos")); };
+
+const open = new URLSearchParams(location.search).get("open");
+if (open) history.replaceState(null, "", "/" + ({ lexicon: "#dictionary", corpus: "#library" }[open] || ""));
+shell(); route();
+addEventListener("hashchange", route);
+api("/api/status").then((d) => { info = d; shell(); markTab(); if (current === "about") aboutPage(); }).catch(() => {});
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});
