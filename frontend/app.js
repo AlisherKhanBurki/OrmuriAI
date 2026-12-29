@@ -23,13 +23,41 @@ const I = {
   share: icon('<path d="M12 15V4M8 7.5 12 4l4 3.5M5 13v6h14v-6"/>'), theme: icon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>'), warn: icon('<path d="M12 4 3 20h18zM12 10v4.5M12 17.3v.01"/>'),
 };
 
-async function api(path, body) {
+async function request(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
   const data = await r.json();
   if (!r.ok && !data.error) throw new Error(r.status);
-  if (!r.ok) throw Object.assign(new Error(data.error), { code: data.code });
+  if (!r.ok) throw Object.assign(new Error(data.error), { code: data.code, answered: true });
   return data;
 }
+/* The server answers first. Without internet, or when it takes too long, the copy on the phone does. */
+const SLOW = 5000;
+let reachable = true, awayUntil = 0;
+const saved = async (path, body) => (await Offline.load())?.answer(path, body) ?? null;
+async function api(path, body) {
+  if (navigator.onLine === false || Date.now() < awayUntil) {
+    const a = await saved(path, body);
+    if (a) { showNet(); return a; }
+  }
+  const live = request(path, body);
+  let timer;
+  const first = await Promise.race([live.then((value) => ({ value }), (error) => ({ error })), new Promise((done) => { timer = setTimeout(done, SLOW, {}); })]);
+  clearTimeout(timer);
+  if (first.value) { reachable = true; showNet(); return first.value; }
+  if (first.error?.answered) throw first.error;
+  const a = await saved(path, body);
+  if (first.error) { reachable = false; showNet(); }
+  if (!a) return live;
+  awayUntil = Date.now() + 20000;
+  return a;
+}
+async function showNet() {
+  const el = $("#net"), off = navigator.onLine === false || !reachable;
+  if (off) el.textContent = t(await Offline.load() ? "netOff" : "e_net");
+  el.classList.toggle("hidden", !(navigator.onLine === false || !reachable));
+}
+addEventListener("offline", showNet);
+addEventListener("online", () => { reachable = true; awayUntil = 0; showNet(); });
 const errorText = (e) => e?.code === "quota" ? t("e_quota") : e?.code === "model" || e?.code === "server" ? t("e_model") : e?.code === "bad_request" ? e.message : t("e_net");
 const params = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== "" && v != null)).toString();
 
@@ -163,6 +191,7 @@ function turnHtml(turn, i) {
   if (turn.error) return head + `<div class="panel pad stack"><p>${esc(turn.error)}</p><p><button class="btn" type="button" data-retry="${i}">${t("again")}</button></p></div>`;
   const r = turn.result;
   return head + `<article class="panel answer">
+    ${r.offline ? `<div class="pad off-note"><p>${esc(r.offline)}</p><button class="btn" type="button" data-retry="${i}">${t("again")}</button></div>` : ""}
     ${r.answer ? `<p class="pad answer-text" dir="auto">${prose(r.answer)}</p>` : ""}
     ${r.input_check?.errors.length ? `<div class="pad"><div class="issues bad" style="margin:0">${r.input_check.errors.map(issue).join("")}</div></div>` : ""}
     ${r.items?.length ? `<ol class="words">${r.items.map((h) => `<li><a href="#${h.verb ? "grammar/" + h.verb : "dictionary/" + h.id}"><span class="or" lang="oru">${esc(h.word)}</span><span class="word-info"><span dir="auto">${esc(h.label)}</span><span class="ipa small">${esc(h.ipa)}</span></span></a>${h.example ? `<div class="word-ex"><p class="or" lang="oru" dir="rtl">${esc(h.example.ormuri)}</p><p class="small" dir="auto">${esc(h.example.translation)}</p></div>` : ""}</li>`).join("")}</ol>` : ""}
@@ -173,7 +202,7 @@ function turnHtml(turn, i) {
     ${r.notes.length || r.verbs.length || r.note_issues.length ? `<div class="pad">${r.notes.length ? `<h3>${t("notes")}</h3><ul class="notes">${r.notes.map((n) => `<li dir="auto">${prose(n)}</li>`).join("")}</ul>` : ""}
       ${r.verbs.map((v) => `<p style="margin-top:.6rem"><a href="#grammar/${v}">${t("verbTable")}: ${esc(v)}</a></p>`).join("")}
       ${r.note_issues.length ? `<div class="issues">${r.note_issues.map(issue).join("")}</div>` : ""}</div>` : ""}
-    <div class="answer-foot"><span>${r.lines.length ? t("tapHint") : r.items?.length ? `<button type="button" class="btn" data-more>${t("moreWords")}</button>` : ""}</span><span class="row"><button type="button" class="btn ghost" data-copy="${i}">${I.copy}${t("copy")}</button>${navigator.share ? `<button type="button" class="btn ghost" data-share="${i}">${I.share}${t("share")}</button>` : ""}</span></div>
+    <div class="answer-foot"><span>${r.lines.length ? t("tapHint") : r.items?.length && !r.offline ? `<button type="button" class="btn" data-more>${t("moreWords")}</button>` : ""}</span><span class="row"><button type="button" class="btn ghost" data-copy="${i}">${I.copy}${t("copy")}</button>${navigator.share ? `<button type="button" class="btn ghost" data-share="${i}">${I.share}${t("share")}</button>` : ""}</span></div>
   </article>`;
 }
 const plainText = (r) => [r.prompt, "", r.answer, ...(r.items || []).flatMap((h) => [`${h.word} [${h.ipa}] ${h.label}`, ...(h.example ? [h.example.ormuri, h.example.translation, ""] : [])]), ...r.headwords.map((h) => `${h.word} [${h.ipa}] ${h.short}`), "", ...r.lines.flatMap((l) => [(l.speaker ? l.speaker + ": " : "") + l.ormuri, l.roman, l.translation, ""]), ...r.notes.map((n) => "- " + n)].join("\n").trim();
@@ -186,17 +215,27 @@ function turns() {
   el.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => navigator.share({ text: plainText(chat.turns[b.dataset.share].result) }).catch(() => {}));
   el.querySelectorAll("[data-retry]").forEach((b) => b.onclick = () => { const x = chat.turns.splice(b.dataset.retry, 1)[0]; ask(x.prompt, x.mode); });
 }
+/* Without internet: the answer saved earlier for the same question, or the words of the question from the dictionary */
+async function offlineAnswer(text) {
+  const kept = store.get("ormuri_answers", []).find((a) => a.prompt === text && a.lang === lang);
+  if (kept) return { ...kept.result, offline: t("offKept") };
+  const words = (await Offline.load())?.lookUp(text);
+  if (!words) return null;
+  return { prompt: text, answer: "", headwords: [], lines: [], notes: [], verbs: [], note_issues: [], offline: t(words.length ? "offWords" : "offNone"),
+    items: words.map((e) => ({ id: e.id, word: e.word, ipa: e.ipa, label: lang === "en" ? e.short || e.ur : e.ur || e.short })) };
+}
 async function ask(text, mode = "auto") {
   text = text.trim();
   if (!text || chat.abort) return;
-  const past = chat.turns.filter((x) => x.result).slice(-2).map((x) => x.prompt + (x.result.items?.length ? ` (list shown: ${x.result.items.map((h) => h.label).join(", ")})` : ""));
-  const shown = chat.turns.flatMap((x) => x.result?.items?.map((h) => h.id).filter((id) => id != null) || []);
+  const past = chat.turns.filter((x) => x.result && !x.result.offline).slice(-2).map((x) => x.prompt + (x.result.items?.length ? ` (list shown: ${x.result.items.map((h) => h.label).join(", ")})` : ""));
+  const shown = chat.turns.flatMap((x) => !x.result?.offline && x.result?.items?.map((h) => h.id).filter((id) => id != null) || []);
   const turn = { prompt: text, mode, stage: "understand" };
   chat.turns.push(turn); chat.draft = ""; chat.abort = new AbortController();
   if (mode !== "check") store.set("ormuri_recent", [text, ...recents().filter((r) => r !== text)].slice(0, 12));
   showKeyboard(null);
   if (location.hash.split("/")[0] !== "#ask" && location.hash) location.hash = "ask"; else askPage();
   try {
+    if (navigator.onLine === false) throw new Error("offline");
     const res = await fetch("/api/ask", { method: "POST", signal: chat.abort.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: text, mode, language: lang, history: past, shown }) });
     if (!res.ok) throw Object.assign(new Error((await res.json()).error), { code: "bad_request" });
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -210,14 +249,19 @@ async function ask(text, mode = "auto") {
         const d = JSON.parse(data);
         if (event === "stage") turn.stage = d.stage;
         else if (event === "error") throw Object.assign(new Error(d.error), { code: d.code });
-        else { turn.result = d; turn.stage = null; }
+        else {
+          turn.result = d; turn.stage = null;
+          store.set("ormuri_answers", [{ prompt: text, lang, result: d }, ...store.get("ormuri_answers", []).filter((a) => a.prompt !== text || a.lang !== lang)].slice(0, 30));
+        }
         turns();
       }
     }
     if (!turn.result) throw new Error("incomplete");
   } catch (e) {
+    const local = e.name !== "AbortError" && !e.code && await offlineAnswer(text).catch(() => null);
     turn.stage = null;
     if (e.name === "AbortError") chat.turns.splice(chat.turns.indexOf(turn), 1);
+    else if (local) turn.result = local;
     else turn.error = errorText(e);
   }
   chat.abort = null;
@@ -374,9 +418,10 @@ async function libraryPage(workId, itemId) {
       const show = async () => {
         const mine = ++seq;
         if (lib.q.trim().length < 2) {
-          $("#lr").innerHTML = `<h2 class="shelf-head">${t("booksHead")}</h2><p class="muted small">${t("booksLead")}</p><div class="shelf">${lib.books.map((b) => `<a class="book" href="#library/${b.id}"><img src="covers/${b.id}.webp" alt="" loading="lazy" /><span class="book-title"><bdi>${esc(b.title)}</bdi></span><span class="small">${esc(b.subtitle[LI[lang]])}</span><span class="muted small"><bdi>${esc(b.author)}</bdi></span><span class="muted small">${t("pages", { n: num(b.pages) })}</span></a>`).join("")}</div>
+          $("#lr").innerHTML = `<h2 class="shelf-head">${t("booksHead")}</h2><p class="muted small">${t("booksLead")}</p><div class="shelf">${lib.books.map((b) => `<a class="book" href="#library/${b.id}"><img src="covers/${b.id}.webp" alt="" loading="lazy" /><span class="book-title"><bdi>${esc(b.title)}</bdi></span><span class="small">${esc(b.subtitle[LI[lang]])}</span><span class="muted small"><bdi>${esc(b.author)}</bdi></span><span class="muted small">${t("pages", { n: num(b.pages) })}</span><span class="small kept hidden" data-kept="${b.id}">${t("bookKept")}</span></a>`).join("")}</div>
             <h2 class="shelf-head">${t("textsHead")}</h2><p class="muted small" style="margin-bottom:.75rem">${t("textsLead")}</p><div class="works">${lib.works.map((w) => `<button type="button" class="panel work" data-w="${w.id}"><h2 dir="auto">${esc(w.title)}</h2><span class="muted small" dir="auto">${esc(w.author)}</span><span class="small" dir="auto">${esc(w.genre)}</span><span class="muted small">${t("parts", { n: num(w.count) })}</span></button>`).join("")}</div>`;
           $("#lr").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { location.hash = "library/" + b.dataset.w; });
+          lib.books.forEach(async (b) => { if (await Offline.bookSaved(b).catch(() => false)) $(`[data-kept="${b.id}"]`)?.classList.remove("hidden"); });
           return;
         }
         const r = await api("/api/corpus?" + params({ q: lib.q.trim() }));
@@ -411,10 +456,29 @@ async function openPdf(url) {
   pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
   const old = lib.pdf;
   lib.url = url;
-  lib.pdf = pdfjs.getDocument({ url, disableAutoFetch: true, disableStream: true, isEvalSupported: false }).promise;
+  lib.pdf = Offline.bookFile(url).then((file) => file?.arrayBuffer()).then((data) =>
+    pdfjs.getDocument({ ...(data ? { data } : { url, disableAutoFetch: true, disableStream: true }), isEvalSupported: false }).promise);
   lib.pdf.catch(() => { if (lib.url === url) lib.url = ""; });
   old?.then((d) => d.destroy()).catch(() => {});
   return lib.pdf;
+}
+/* The button that keeps a whole book on the phone. A download goes on while pages are turned. */
+const saving = {};
+async function keepBook(b) {
+  const kept = await Offline.bookSaved(b).catch(() => false), el = $("#keep");
+  if (!el || !Offline.supported || location.hash.split("/")[1] !== b.id) return;
+  if (saving[b.id] != null) { el.innerHTML = `<span role="status">${t("bookSaving", { n: saving[b.id] })}</span>`; return; }
+  if (kept) {
+    el.innerHTML = `<span class="kept">${t("bookKept")}</span> · <button type="button" class="link">${t("bookRemove")}</button>`;
+    el.querySelector("button").onclick = async () => { await Offline.removeBook(b); keepBook(b); };
+    return;
+  }
+  el.innerHTML = `<button type="button" class="btn">${t("bookSave", { n: (b.bytes / 1048576).toFixed(1) })}</button>`;
+  el.querySelector("button").onclick = async () => {
+    saving[b.id] = 0; keepBook(b);
+    try { await Offline.saveBook(b, (n) => { saving[b.id] = n; keepBook(b); }); } catch (e) { console.warn(e); toast(t("bookFail")); }
+    delete saving[b.id]; keepBook(b);
+  };
 }
 async function bookPage(b, page, stale) {
   const saved = store.get("ormuri_pages", {});
@@ -434,7 +498,8 @@ async function bookPage(b, page, stale) {
   main.innerHTML = `<div class="narrow stack"><div class="book-bar"><a href="#library">${t("allWorks")}</a><h1><bdi>${esc(b.title)}</bdi></h1>
       <span class="row"><button type="button" class="btn icon" id="zout" aria-label="${t("zoomOut")}" title="${t("zoomOut")}">−</button><button type="button" class="btn icon" id="zin" aria-label="${t("zoomIn")}" title="${t("zoomIn")}">+</button></span></div>
     ${nav("above")}<div class="sheet" id="sheet" tabindex="0"><p class="muted pad" role="status">${t("loadingPage")}</p></div>
-    <p class="small"><a href="${part.url}" target="_blank" rel="noopener">${t("openFile")}</a></p>${nav("below")}</div>`;
+    <div class="small book-tools"><span id="keep"></span><a href="${part.url}" target="_blank" rel="noopener">${t("openFile")}</a></div>${nav("below")}</div>`;
+  keepBook(b);
   main.querySelectorAll(".reader-nav select").forEach((s) => { s.onchange = () => { location.hash = go(s.value).slice(1); }; });
   const sheet = $("#sheet"), label = `${b.title}, ${n} / ${b.pages}`;
   let job = 0;
@@ -443,7 +508,8 @@ async function bookPage(b, page, stale) {
     $("#zout").disabled = lib.zoom <= 1; $("#zin").disabled = lib.zoom >= 3;
     let el;
     if (part.type === "image") {
-      el = Object.assign(new Image(), { src: part.url, alt: label });
+      const file = await Offline.bookFile(part.url), src = file ? URL.createObjectURL(file) : part.url;
+      el = Object.assign(new Image(), { src, alt: label });
       await el.decode();
     } else {
       const doc = await openPdf(part.url), pg = await doc.getPage(at);
@@ -463,7 +529,7 @@ async function bookPage(b, page, stale) {
     sheet.scrollLeft = old === null || sheet.scrollWidth <= sheet.clientWidth ? (b.ltr ? 0 : sheet.scrollWidth) : lib.lastZoom === 1 && !b.ltr ? sheet.scrollWidth : old * sheet.scrollWidth - sheet.clientWidth / 2;
     lib.lastZoom = lib.zoom;
   };
-  const show = () => draw().catch((e) => { console.warn(e); if (!stale()) sheet.innerHTML = `<p class="pad">${t("e_net")}</p>`; });
+  const show = () => draw().catch((e) => { console.warn(e); if (!stale()) sheet.innerHTML = `<p class="pad">${t(navigator.onLine === false || !reachable ? "bookOff" : "e_net")}</p>`; });
   const zoom = (by) => { lib.zoom = Math.min(3, Math.max(1, lib.zoom + by)); show(); };
   $("#zin").onclick = () => zoom(.5); $("#zout").onclick = () => zoom(-.5);
   await show();
@@ -511,7 +577,7 @@ function route() {
 function shell() {
   root.lang = lang; root.dir = lang === "en" ? "ltr" : "rtl";
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
-  $("#lang").value = lang;
+  $("#lang").value = lang; showNet();
   $("#theme").innerHTML = I.theme; $("#theme").title = t("theme"); $("#theme").setAttribute("aria-label", t("theme"));
   $("#tabs").innerHTML = ["ask", "dictionary", "grammar", "check", "library"].map((p) => `<a href="#${p}">${I[p]}<span>${t(p)}</span></a>`).join("");
   $("#foot").innerHTML = `<div><span>${info ? t("foot", { e: num(info.entries), v: info.verbs, t: info.works, b: info.books }) : ""}</span><span class="foot-links"><a href="#contact">${t("contact")}</a><a href="#about">${t("about")}</a></span></div>`;
@@ -533,5 +599,9 @@ const open = new URLSearchParams(location.search).get("open");
 if (open) history.replaceState(null, "", "/" + ({ lexicon: "#dictionary", corpus: "#library" }[open] || ""));
 shell(); route();
 addEventListener("hashchange", route);
-api("/api/status").then((d) => { info = d; shell(); markTab(); if (current === "about") aboutPage(); }).catch(() => {});
+api("/api/status").then((d) => {
+  info = d; shell(); markTab(); if (current === "about") aboutPage();
+  // keep the phone's copy up to date, after the page itself has loaded
+  setTimeout(() => Offline.save(d.offline_version).then((first) => { if (first) toast(t("offReady")); }).catch((e) => console.warn("offline copy:", e)), 1500);
+}).catch(() => {});
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});

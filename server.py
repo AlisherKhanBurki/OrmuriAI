@@ -10,6 +10,7 @@ Ormuri AI web server: static frontend + JSON API. Standard library only.
   GET  /api/corpus      |  ?work=&item=  |  ?q=
   GET  /api/books       the original books and their sections
   GET  /books/ID/N      file of section N, in ranges
+  GET  /api/offline     all of the above without the AI, for phones without internet
   GET  /api/status
 """
 import gzip
@@ -21,7 +22,7 @@ import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from ormuri import grammar, llm
+from ormuri import grammar, llm, offline
 from ormuri.pipeline import CORE, MODES, Tutor
 from ormuri.text import fold
 
@@ -150,22 +151,26 @@ def corpus(q):
 
 def books(_):
     return {"books": [{**b, "parts": [{**{k: v for k, v in p.items() if k != "file"}, "url": f"/books/{b['id']}/{i}", "name": os.path.basename(p["file"])}
-                                      for i, p in enumerate(b["parts"])]} for b in BOOKS]}
+                                      for i, p in enumerate(b["parts"])], "bytes": sum(os.path.getsize(os.path.join(BASE_DIR, p["file"])) for p in b["parts"])} for b in BOOKS]}
 
 
 def status(_):
     works = K.corpus
     return {"status": "online", "ai": bool(llm.POOL.keys), "model": llm.MODEL, "entries": len(K.entries),
-            "running_words": sum(K.count.values()), "works": len(works), "books": len(BOOKS), "verbs": len(grammar.VERBS) + 1, "modes": list(MODES)}
+            "running_words": sum(K.count.values()), "works": len(works), "books": len(BOOKS), "verbs": len(grammar.VERBS) + 1, "modes": list(MODES), "offline_version": offline.VERSION}
 
 
 GET = {"/api/status": status, "/api/dictionary": dictionary, "/api/verbs": verbs, "/api/corpus": corpus, "/api/books": books}
 POST = {"/api/generate": ask, "/api/check": check, "/api/build": build}
 
 
+def offline_file():
+    return offline.packed(TUTOR, lambda: {"status": status({}), "verbs": verbs({}), "books": books({}), "corpus": corpus({})})
+
+
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript", ".webp": "image/webp", ".json": "application/json", ".svg": "image/svg+xml"}
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=FRONTEND_DIR, **kwargs)
@@ -182,6 +187,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
+        if url.path == "/api/offline":
+            return self.send_offline()
         if url.path in GET:
             try:
                 data = GET[url.path]({k: v[0] for k, v in parse_qs(url.query).items()})
@@ -280,6 +287,19 @@ class Handler(SimpleHTTPRequestHandler):
                     left -= len(chunk)
             except (BrokenPipeError, ConnectionError):
                 self.close_connection = True  # the reader turned the page
+
+    def send_offline(self):
+        data = offline_file()
+        plain = "gzip" not in (self.headers.get("Accept-Encoding") or "")
+        data = gzip.decompress(data) if plain else data
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("X-Offline-Version", offline.VERSION)
+        if not plain:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
