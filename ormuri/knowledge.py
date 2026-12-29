@@ -151,7 +151,7 @@ class Knowledge:
 
     def _index_corpus(self):
         self.lines, self.line_index = [], defaultdict(list)
-        for work in ("stories", "prechaak", "proverbs", "idioms", "luke"):
+        for work in ("stories", "prechaak", "proverbs", "idioms"):
             w = self.corpus[work]
             for item in w["items"]:
                 for clause in re.split(r"[۔؟!\n]+", item["text"]):

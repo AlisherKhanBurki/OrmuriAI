@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Ormuri AI (اُرمَڑی / Bargista)",
   "short_name": "Ormuri AI",
-  "description": "Learn the endangered Ormuri language: checked answers, a dictionary, verb tables and eleven source texts",
+  "description": "Learn the endangered Ormuri language: checked answers, a dictionary, verb tables and ten source texts",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

@@ -167,3 +167,7 @@ def test_dropped_lines_are_replaced_or_admitted():
     out = T._present(reply, T._review(reply, [], "en"), built, "x", "lesson", "en", {}, "m", None)
     assert [x["translation"] for x in out["lines"]][-1] == "She drinks tea." and len(out["lines"]) == 4
     assert out["notes"][-1].startswith("1 more")
+
+
+def test_luke_is_not_shown():
+    assert "luke" not in K.corpus and not any("Luke" in line["source"] for line in K.lines)

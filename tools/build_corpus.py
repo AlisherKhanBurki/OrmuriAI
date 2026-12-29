@@ -1,8 +1,8 @@
 """
 Build the Ormuri-only corpus and the evidence index the grammar engine relies on.
 
-  data/corpus.json    the primary works, for the in-app reader (adds the Gospel of Luke,
-                      which the old archive file was missing)
+  data/corpus.json    the primary works, for the in-app reader (without the Gospel of Luke,
+                      which only counts as evidence)
   data/evidence.json  how often each word occurs in *Ormuri* text (no Urdu/English gloss
                       text), and which gender the past-tense verb shows for each noun
 
@@ -62,10 +62,10 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     dictionary = json.load(open(os.path.join(BASE, "data", "dictionary.json"), encoding="utf-8"))
     archive = load_archive()
-    if "luke" not in archive:
-        archive["luke"] = load_luke()
+    archive.pop("luke", None)  # not shown in the app; it only counts as word evidence
     json.dump(archive, open(os.path.join(BASE, "data", "corpus.json"), "w", encoding="utf-8"),
               ensure_ascii=False, separators=(",", ":"))
+    archive["luke"] = load_luke()
 
     texts = [i.get("text", "") for w in ORMURI_WORKS for i in archive[w]["items"]]
     texts += [x["or"] for e in dictionary for x in e["ex"]]

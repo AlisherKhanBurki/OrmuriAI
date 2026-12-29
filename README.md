@@ -28,7 +28,7 @@ Pronunciation and word meanings always come from the dictionary. Each line shows
 - **Dictionary**: 6,968 entries with gender, plural, examples and usage in the texts
 - **Grammar**: sentence builder and tables for 50 verbs; forms not found in the texts are marked as predicted
 - **Check**: rule check of an Ormuri sentence, without AI
-- **Library**: eleven source texts with search
+- **Library**: ten source texts with search
 
 ## Repository structure
 
