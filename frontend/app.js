@@ -20,7 +20,7 @@ const I = {
   ask: icon('<path d="M4 5h16v11H9l-5 4z"/>'), dictionary: icon('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>'),
   grammar: icon('<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'), check: icon('<path d="M4 12.5l5 5L20 6.5"/>'), library: icon('<path d="M5 4v16M9 4v16M13 4.5l5 15.5"/>'),
   keyboard: icon('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8"/>'), copy: icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
-  share: icon('<path d="M12 15V4M8 7.5 12 4l4 3.5M5 13v6h14v-6"/>'), theme: icon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>'), warn: icon('<path d="M12 4 3 20h18zM12 10v4.5M12 17.3v.01"/>'),
+  share: icon('<path d="M12 15V4M8 7.5 12 4l4 3.5M5 13v6h14v-6"/>'), theme: icon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>'), warn: icon('<path d="M12 4 3 20h18zM12 10v4.5M12 17.3v.01"/>'), go: icon('<path d="m9 5 7 7-7 7"/>'),
 };
 
 async function request(path, body) {
@@ -103,6 +103,7 @@ document.addEventListener("click", (ev) => {
   const open = b.getAttribute("aria-expanded") === "true";
   closePop();
   if (open) return;
+  store.set("ormuri_tapped", 1); $("#taphint")?.remove(); // the hint has done its work
   const w = JSON.parse(b.dataset.word), pop = $("#pop"), r = b.getBoundingClientRect();
   const mean = lang === "en" ? w.en || w.ur : w.ur || w.en;
   pop.innerHTML = `<p class="or">${esc(w.w)}</p><p class="ipa">${esc(w.ipa)}</p><p>${esc(mean) || t(w.kind === "unknown" ? "w_unknown" : "w_text")}</p>${w.id != null ? `<a href="#dictionary/${w.id}">${t("dictionary")}</a>` : ""}`;
@@ -155,15 +156,18 @@ const chat = { draft: "", turns: [], abort: null };
 
 function askPage(rest) {
   if (rest) { try { chat.draft = decodeURIComponent(rest); } catch { /* malformed link */ } history.replaceState(null, "", "#ask"); }
-  main.innerHTML = `<div class="narrow stack">
-    <div class="page-head" id="askhead" style="margin:0"><h1>${t("askTitle")}</h1><p class="muted">${t("askLead")}</p></div>
+  main.innerHTML = `<div class="narrow stack ask" id="askpage"><h1 id="askhead">${t("askTitle")}</h1>
       <form class="panel composer" id="composer"><label class="sr" for="prompt">${t("askPh")}</label>
-        <textarea id="prompt" dir="auto" placeholder="${esc(t("askPh"))}" maxlength="2000" rows="2"></textarea>
+        <textarea id="prompt" dir="auto" placeholder="${esc(t("askPh"))}" maxlength="2000" rows="1"></textarea>
         <div class="composer-bar">${kbButton("prompt")}<button class="btn primary send" type="submit"></button></div></form>
-    <div id="turns" class="stack"></div><div id="daily" class="hidden"></div><div id="starters" class="stack"></div></div>`;
+    <div id="turns" class="stack"></div><div id="starters" class="chips"></div><div id="daily" class="hidden"></div><div id="recent"></div></div>`;
   const box = $("#prompt");
+  // the box is one line high and grows with the text (or with a hint that needs two lines)
+  // an empty box follows the page, so that the Urdu hint starts on the right; typed text decides for itself
+  const grow = () => { box.dir = box.value ? "auto" : lang === "en" ? "ltr" : "rtl"; box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };
   box.value = chat.draft;
-  box.oninput = () => { chat.draft = box.value; };
+  box.oninput = () => { chat.draft = box.value; grow(); };
+  grow(); document.fonts?.ready.then(grow);
   box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); } };
   $("#composer").onsubmit = (e) => { e.preventDefault(); chat.abort ? chat.abort.abort() : ask(box.value); };
   sendLabel(); turns(); starters(); daily();
@@ -174,10 +178,9 @@ async function daily() {
   const now = new Date(), day = Math.floor((now - now.getTimezoneOffset() * 60000) / 86400000);
   const { entry: e } = await api("/api/dictionary?id=" + info.daily[day % info.daily.length]).catch(() => ({})), el = $("#daily");
   if (!e || !el || chat.turns.length) return;
-  const first = (s) => (s || "").split(/[،,;]/)[0].trim(), x = e.examples[0], mean = x && (lang === "en" ? x.en : x.ur);
-  el.className = "panel daily";
-  el.innerHTML = `<h2>${t("daily")}</h2><p class="big" lang="oru">${esc(e.word)}</p><p class="mean">${esc(lang === "en" ? first(e.en) : first(e.ur))}</p><p class="ipa">${esc(e.ipa)}</p>
-    ${mean && x.or.length <= 45 && mean.length <= 70 ? `<div class="ex"><p class="or" lang="oru">${esc(x.or)}</p><p class="small" dir="auto">${esc(mean)}</p></div>` : ""}<a class="small" href="#dictionary/${e.id}">${t("dailyMore")}</a>`;
+  const first = (s) => (s || "").split(/[،,;]/)[0].trim();
+  el.className = "";
+  el.innerHTML = `<a class="panel daily" href="#dictionary/${e.id}"><span class="tag">${t("daily")}</span><span class="big" lang="oru">${esc(e.word)}</span><span class="mean">${esc(lang === "en" ? first(e.en) : first(e.ur))}</span><span class="ipa">${esc(e.ipa)}</span>${I.go}</a>`;
 }
 function sendLabel() { const b = $(".send"); if (b) b.textContent = t(chat.abort ? "stop" : "send"); }
 /* earlier versions stored [mode, text] pairs */
@@ -185,11 +188,17 @@ const recents = () => store.get("ormuri_recent", []).map((r) => Array.isArray(r)
 function starters() {
   const el = $("#starters");
   if (!el) return;
-  const recent = recents();
-  const group = (title, list, extra = "") => `<section><div class="row" style="justify-content:space-between;margin-bottom:.5rem"><h2 class="small muted">${title}</h2>${extra}</div><div class="examples">${list.map((p) => `<button type="button" dir="auto" data-ask>${esc(p)}</button>`).join("")}</div></section>`;
-  el.innerHTML = (chat.turns.length ? "" : group(t("tryThese"), EXAMPLES[LI[lang]])) +
-    (recent.length ? group(t("recent"), recent.slice(0, 4), `<button type="button" class="link small" id="clear">${t("clear")}</button>`) : "");
-  el.querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => ask(b.textContent));
+  const recent = recents(), examples = EXAMPLES[LI[lang]];
+  el.innerHTML = chat.turns.length ? "" : examples.map(([label]) => `<button type="button">${esc(label)}</button>`).join("");
+  el.querySelectorAll("button").forEach((b, i) => b.onclick = () => {
+    const text = examples[i][1], box = $("#prompt");
+    if (!text.endsWith(" ")) return ask(text);
+    // "Translate: " waits for the visitor's own words
+    if (!box.value.startsWith(text)) box.value = text + box.value;
+    box.dispatchEvent(new Event("input")); box.focus();
+  });
+  $("#recent").innerHTML = recent.length ? `<details class="recent"><summary>${t("recent")}</summary><ul>${recent.slice(0, 6).map((p) => `<li><button type="button" dir="auto" data-ask>${esc(p)}</button></li>`).join("")}</ul><button type="button" class="link small" id="clear">${t("clear")}</button></details>` : "";
+  $("#recent").querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => ask(b.textContent));
   if ($("#clear")) $("#clear").onclick = () => { store.set("ormuri_recent", []); starters(); };
 }
 const STAGES = ["understand", "lookup", "write", "check"];
@@ -200,7 +209,10 @@ function turnHtml(turn, i) {
     return head + `<div class="panel"><ol class="progress" aria-live="polite">${list.map((s, n) => `<li class="${n < now ? "done" : n === now ? "now" : ""}">${t("s_" + s)}</li>`).join("")}</ol></div>`;
   }
   if (turn.error) return head + `<div class="panel pad stack"><p>${esc(turn.error)}</p><p><button class="btn" type="button" data-retry="${i}">${t("again")}</button></p></div>`;
-  const r = turn.result;
+  const r = turn.result, state = r.lines[0]?.status;
+  // when every line has the same source, say it once below the answer; doubtful lines are always marked one by one
+  const same = state && state !== "flagged" && r.lines.every((l) => l.status === state);
+  const hint = r.lines.length && i === chat.turns.length - 1 && !store.get("ormuri_tapped", 0);
   return head + `<article class="panel answer">
     ${r.offline ? `<div class="pad off-note"><p>${esc(r.offline)}</p><button class="btn" type="button" data-retry="${i}">${t("again")}</button></div>` : ""}
     ${r.answer ? `<p class="pad answer-text" dir="auto">${prose(r.answer)}</p>` : ""}
@@ -208,12 +220,12 @@ function turnHtml(turn, i) {
     ${r.items?.length ? `<ol class="words">${r.items.map((h) => `<li><a href="#${h.verb ? "grammar/" + h.verb : "dictionary/" + h.id}"><span class="or" lang="oru">${esc(h.word)}</span><span class="word-info"><span dir="auto">${esc(h.label)}</span><span class="ipa small">${esc(h.ipa)}</span></span></a>${h.example ? `<div class="word-ex"><p class="or" lang="oru" dir="rtl">${esc(h.example.ormuri)}</p><p class="small" dir="auto">${esc(h.example.translation)}</p></div>` : ""}</li>`).join("")}</ol>` : ""}
     ${r.headwords.length ? `<div class="heads">${r.headwords.map((h) => `<div class="head-row"><div><p>${esc(lang === "en" ? h.short : h.ur || h.short)}</p><div class="facts">${facts(h)}</div><a class="small" href="#dictionary/${h.id}">${t("dictionary")}</a></div><p class="head-word" lang="oru">${esc(h.word)}</p></div>`).join("")}</div>` : ""}
     ${r.lines.length ? `<div>${r.lines.map((l) => `<div class="line">${l.speaker ? `<p class="speaker" dir="auto">${esc(l.speaker)}</p>` : ""}${sentence(l)}
-      <p class="meaning" dir="auto">${esc(l.translation)}</p><div class="line-foot"><span class="status ${l.status}">${l.status === "flagged" ? I.warn : I.check}${t("st_" + l.status)}</span></div>
+      <div class="line-foot"><p class="meaning" dir="auto">${esc(l.translation)}</p>${same ? "" : `<span class="status ${l.status}">${l.status === "flagged" ? I.warn : I.check}${t("st_" + l.status)}</span>`}</div>
       ${l.issues.length ? `<div class="issues">${l.issues.map(issue).join("")}</div>` : ""}</div>`).join("")}</div>` : ""}
     ${r.notes.length || r.verbs.length || r.note_issues.length ? `<div class="pad">${r.notes.length ? `<h3>${t("notes")}</h3><ul class="notes">${r.notes.map((n) => `<li dir="auto">${prose(n)}</li>`).join("")}</ul>` : ""}
       ${r.verbs.map((v) => `<p style="margin-top:.6rem"><a href="#grammar/${v}">${t("verbTable")}: ${esc(verbName(v))}</a></p>`).join("")}
       ${r.note_issues.length ? `<div class="issues">${r.note_issues.map(issue).join("")}</div>` : ""}</div>` : ""}
-    <div class="answer-foot"><span>${r.lines.length ? t("tapHint") : r.items?.length && !r.offline ? `<button type="button" class="btn" data-more>${t("moreWords")}</button>` : ""}</span><span class="row"><button type="button" class="btn ghost" data-copy="${i}">${I.copy}${t("copy")}</button>${navigator.share ? `<button type="button" class="btn ghost" data-share="${i}">${I.share}${t("share")}</button>` : ""}</span></div>
+    <div class="answer-foot"><span class="foot-note">${same ? `<span class="status">${I.check}${t((r.lines.length > 1 && TEXT["sa_" + state] ? "sa_" : "st_") + state)}</span>` : ""}${hint ? `<span id="taphint">${t("tapHint")}</span>` : ""}${!r.lines.length && r.items?.length && !r.offline ? `<button type="button" class="btn" data-more>${t("moreWords")}</button>` : ""}</span><span class="tools"><button type="button" class="btn ghost icon" data-copy="${i}" title="${t("copy")}" aria-label="${t("copy")}">${I.copy}</button>${navigator.share ? `<button type="button" class="btn ghost icon" data-share="${i}" title="${t("share")}" aria-label="${t("share")}">${I.share}</button>` : ""}</span></div>
   </article>`;
 }
 const plainText = (r) => [r.prompt, "", r.answer, ...(r.items || []).flatMap((h) => [`${h.word} [${h.ipa}] ${h.label}`, ...(h.example ? [h.example.ormuri, h.example.translation, ""] : [])]), ...r.headwords.map((h) => `${h.word} [${h.ipa}] ${h.short}`), "", ...r.lines.flatMap((l) => [(l.speaker ? l.speaker + ": " : "") + l.ormuri, l.roman, l.translation, ""]), ...r.notes.map((n) => "- " + n)].join("\n").trim();
@@ -222,6 +234,7 @@ function turns() {
   if (!el) return;
   // once a question is asked, the space belongs to the answer
   $("#askhead").classList.toggle("sr", !!chat.turns.length);
+  $("#askpage").classList.toggle("fresh", !chat.turns.length);
   if (chat.turns.length) $("#daily").classList.add("hidden");
   el.innerHTML = chat.turns.map((x, i) => [x, i]).reverse().map(([x, i]) => `<section class="stack" style="gap:.6rem">${turnHtml(x, i)}</section>`).join("");
   el.querySelectorAll("[data-more]").forEach((b, n) => { b.hidden = n > 0; b.onclick = () => ask(t("moreWords")); });
