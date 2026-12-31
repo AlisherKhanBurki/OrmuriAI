@@ -30,13 +30,20 @@ def get(url, **headers):
 
 
 def test_every_section_of_every_book_opens(base):
-    assert len(server.BOOKS) == 6
+    assert len(server.BOOKS) == 23 == len({b["id"] for b in server.BOOKS})
     for b in server.BOOKS:
         assert b["pages"] == sum(p["pages"] for p in b["parts"])
+        assert b["shelf"] in ("ormuri", "learn", "history", "research") and b["lang"] and 1 <= b.get("start", 1) <= b["pages"]
         assert os.path.exists(os.path.join(server.FRONTEND_DIR, "covers", b["id"] + ".webp"))
         for i, p in enumerate(b["parts"]):
             code, h, data = get(f"{base}/books/{b['id']}/{i}", Range="bytes=0-9")
             assert code == 206 and len(data) == 10 and data.startswith(b"%PDF" if p["type"] == "pdf" else b"\xff\xd8")
+
+
+def test_every_cover_is_saved_for_offline_use():
+    with open(os.path.join(server.FRONTEND_DIR, "sw.js"), encoding="utf-8") as f:
+        sw = f.read()
+    assert all(f"'/covers/{b['id']}.webp'" in sw for b in server.BOOKS)
 
 
 def test_every_word_of_the_day_is_found():

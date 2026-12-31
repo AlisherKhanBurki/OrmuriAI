@@ -42,3 +42,8 @@ Thumbs.db
 # Logs & Cache
 *.log
 response_cache.json
+
+# Raw scans: the library uses the clean copies in "Ormuri Books/Prepared/" (see tools/build_books.py)
+Ormuri Books/Burki Bayan/
+Ormuri Books/THE ORMURI or BARGISTA LANGUAGE By G.A.Grierson.pdf
+Ormuri Books/Linguistic Survey of India by Grierson (Ormuri Portion).pdf

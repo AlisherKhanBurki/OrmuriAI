@@ -212,14 +212,21 @@ td .guess { color: var(--warn); border-bottom: 1px dashed currentColor; }
 .work { display: grid; gap: .3rem; align-content: start; text-align: start; padding: 1.1rem 1.25rem; }
 .work:hover { border-color: var(--accent); }
 .reader { font: 400 1.3rem/2.25 var(--or); direction: rtl; text-align: right; white-space: pre-wrap; overflow-wrap: anywhere; }
-.shelf-head { margin-top: 1.25rem; }
-.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1.5rem 1.25rem; margin: .75rem 0 2rem; }
-.book { display: grid; gap: .15rem; align-content: start; color: inherit; text-decoration: none; min-width: 0; }
+.shelf-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.shelf-tabs button { padding: .4rem .95rem; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: .9rem; white-space: nowrap; cursor: pointer; }
+.shelf-tabs button:hover { border-color: var(--accent); }
+.shelf-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.shelf-head { margin-top: 1.75rem; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 1.75rem 1.25rem; margin: .9rem 0 2rem; }
+.book { display: grid; gap: .2rem; align-content: start; color: inherit; text-decoration: none; min-width: 0; }
 .book img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; margin-bottom: .4rem; }
 .book:hover img { border-color: var(--accent); }
-.book-title { font: 600 1.1rem/1.7 var(--ui); overflow-wrap: anywhere; }
+.book-title { font: 600 1rem/1.6 var(--ui); overflow-wrap: break-word; }
+.book-title, .book-sub, .book-by { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.book-title { -webkit-line-clamp: 3; }
 .book-bar { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; align-items: center; }
 .book-bar a { grid-column: 1 / -1; }
+.book-bar .to-part { grid-column: 1 / -1; justify-self: start; }
 .book-bar h1 { font-size: 1.35rem; line-height: 1.7; }
 .sheet { overflow: auto; background: #fff; color: #15211c; border: 1px solid var(--line); border-radius: var(--radius); min-height: 60vh; direction: ltr; }
 .sheet canvas, .sheet img { display: block; max-width: none; height: auto; }
@@ -271,6 +278,7 @@ mark { background: var(--warn-soft); color: inherit; }
   /* the page controls stay within reach of the thumb while reading */
   .reader-nav.above { display: none; }
   .reader-nav.below { position: sticky; z-index: 20; bottom: calc(62px + env(safe-area-inset-bottom)); margin-inline: -.9rem; padding: .5rem .9rem; background: var(--surface); border-top: 1px solid var(--line); }
+  .shelf-tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -.9rem; padding: 0 .9rem .25rem; scrollbar-width: none; }
   .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; }
   .sheet { margin-inline: -.9rem; border-inline: 0; border-radius: 0; }
   .search-row { grid-template-columns: 1fr auto; }

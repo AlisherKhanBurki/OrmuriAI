@@ -3,14 +3,14 @@
  * Installing it saves the app's own files and, in "ormuri-offline", the words, texts and rules used by offline.js;
  * books the reader saves are in "ormuri-books". The last two must survive an update of the app.
  */
-const SHELL = 'ormuri-ai-pwa-v4.4';
+const SHELL = 'ormuri-ai-pwa-v4.5';
 const KEEP = [SHELL, 'ormuri-offline', 'ormuri-books'];
 const FILES = [
   '/',
-  '/style.css?v=7.4',
-  '/i18n.js?v=7.4',
-  '/offline.js?v=7.4',
-  '/app.js?v=7.4',
+  '/style.css?v=7.5',
+  '/i18n.js?v=7.5',
+  '/offline.js?v=7.5',
+  '/app.js?v=7.5',
   '/fonts/naskh-arabic.woff2',
   '/fonts/plex-latin.woff2',
   '/fonts/plex-latin-ext.woff2',
@@ -19,7 +19,24 @@ const FILES = [
   '/covers/poetry-collection.webp',
   '/covers/proverbs-book.webp',
   '/covers/dictionary-book.webp',
+  '/covers/human-rights.webp',
+  '/covers/primer-1.webp',
+  '/covers/primer-2.webp',
+  '/covers/qawaid-bargista.webp',
+  '/covers/burki-bayan.webp',
+  '/covers/khair-ul-bayan.webp',
+  '/covers/roshan-study.webp',
+  '/covers/leech-1838.webp',
+  '/covers/grierson-1918.webp',
+  '/covers/lsi-1921.webp',
+  '/covers/lsi-ormuri.webp',
+  '/covers/morgenstierne-1926.webp',
+  '/covers/morgenstierne-1929.webp',
+  '/covers/survey-1992.webp',
+  '/covers/dying-languages.webp',
   '/covers/ormuri-language.webp',
+  '/covers/efimov-2011.webp',
+  '/covers/trofimov-2018.webp',
   '/manifest.json?v=3',
   '/favicon.svg?v=2',
   '/favicon.ico?v=2',

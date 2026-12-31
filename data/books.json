@@ -1,6 +1,10 @@
 [
  {
   "id": "prechaak-novel",
+  "shelf": "ormuri",
+  "lang": [
+   "oru"
+  ],
   "title": "پرېچاک",
   "subtitle": [
    "Prechaak, a novel in Ormuri",
@@ -25,11 +29,16 @@
  },
  {
   "id": "first-book",
+  "shelf": "ormuri",
+  "lang": [
+   "oru"
+  ],
+  "year": 1999,
   "title": "ماخ اخوئ زبان ته ګور غاړه زر ژيېن؟",
   "subtitle": [
-   "The first Ormuri book (1999)",
-   "ارمڑی کی پہلی کتاب (1999)",
-   "د ارمړي لومړی کتاب (1999)"
+   "The first Ormuri book",
+   "ارمڑی کی پہلی کتاب",
+   "د ارمړي لومړی کتاب"
   ],
   "author": "Rozi Khan Burki (روزی خان برکي)",
   "parts": [
@@ -49,6 +58,10 @@
  },
  {
   "id": "poetry-collection",
+  "shelf": "ormuri",
+  "lang": [
+   "oru"
+  ],
   "title": "Ormuri Poetry Collection",
   "subtitle": [
    "Poems in Ormuri",
@@ -73,6 +86,10 @@
  },
  {
   "id": "proverbs-book",
+  "shelf": "ormuri",
+  "lang": [
+   "oru"
+  ],
   "title": "وَرمَړو متلي",
   "subtitle": [
    "Ormuri proverbs, explained in Ormuri",
@@ -97,6 +114,12 @@
  },
  {
   "id": "dictionary-book",
+  "shelf": "learn",
+  "lang": [
+   "oru",
+   "ur",
+   "en"
+  ],
   "title": "ارمڑی ڈکشنری",
   "subtitle": [
    "Ormuri Dictionary: Ormuri to Urdu and English",
@@ -241,7 +264,460 @@
   "pages": 463
  },
  {
+  "id": "human-rights",
+  "shelf": "ormuri",
+  "lang": [
+   "oru"
+  ],
+  "title": "ته انساني حچی ا عالمي منشور",
+  "subtitle": [
+   "Universal Declaration of Human Rights in Ormuri",
+   "انسانی حقوق کا عالمی منشور، ارمڑی ترجمہ",
+   "د بشري حقونو نړیواله اعلامیه په ارمړي"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Books/Charter Of Human Rights (Ormuri).pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 7,
+    "type": "pdf"
+   }
+  ],
+  "pages": 7
+ },
+ {
+  "id": "primer-1",
+  "shelf": "learn",
+  "lang": [
+   "oru"
+  ],
+  "title": "ارمړی ا ب",
+  "subtitle": [
+   "First primer: the alphabet with pictures",
+   "پہلا قاعدہ: تصویروں کے ساتھ حروفِ تہجی",
+   "لومړۍ قاعده: الفبا له انځورونو سره"
+  ],
+  "author": "Committee for the Preservation of Ormuri (کمېټی براے تحفظِ زبانِ ارمړی)",
+  "parts": [
+   {
+    "file": "Ormuri Books/ormuri primer 01.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 53,
+    "type": "pdf"
+   }
+  ],
+  "pages": 53
+ },
+ {
+  "id": "primer-2",
+  "shelf": "learn",
+  "lang": [
+   "ur",
+   "oru"
+  ],
+  "year": 2019,
+  "title": "ارمڑی پرائمر",
+  "subtitle": [
+   "Second primer: words, grammar and phrases",
+   "دوسرا قاعدہ: الفاظ، قواعد اور فقرے",
+   "دویمه قاعده: کلمې، ګرامر او جملې"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Books/ormuri primer 02.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 108,
+    "type": "pdf"
+   }
+  ],
+  "pages": 108
+ },
+ {
+  "id": "qawaid-bargista",
+  "shelf": "learn",
+  "lang": [
+   "ur",
+   "oru"
+  ],
+  "year": 2019,
+  "title": "قواعدِ برگستا (اُورمڑی)",
+  "subtitle": [
+   "Ormuri grammar in Urdu, first written in 1886",
+   "ارمڑی زبان کے قواعد، پہلی بار 1886 میں لکھے گئے",
+   "د ارمړي ګرامر په اردو، لومړی ځل په 1886 کې لیکل شوی"
+  ],
+  "author": "Ghulam Muhammad Khan Popalzai, Dr Illahi Jan Burki (غلام محمد خان پوپلزئی، ڈاکٹر الٰہی جان برکی)",
+  "parts": [
+   {
+    "file": "Ormuri Books/(قواعد برگستا (اورمړي.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": -12,
+    "pages": 256,
+    "type": "pdf"
+   }
+  ],
+  "pages": 256
+ },
+ {
+  "id": "burki-bayan",
+  "shelf": "history",
+  "lang": [
+   "ps"
+  ],
+  "year": 1971,
+  "title": "برکی بیان",
+  "subtitle": [
+   "The story of the Burki tribe and Kaniguram",
+   "برکی قبیلے اور کانیگرم کی داستان",
+   "د برکي قبیلې او کاڼیګرم داستان"
+  ],
+  "author": "Maulvi Ahmad Hassan Burki (مولوی احمد حسن برکی)",
+  "parts": [
+   {
+    "file": "Ormuri Books/Prepared/Burki Bayan.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 100,
+    "type": "pdf"
+   }
+  ],
+  "pages": 100
+ },
+ {
+  "id": "khair-ul-bayan",
+  "shelf": "history",
+  "lang": [
+   "ps"
+  ],
+  "year": 1975,
+  "title": "خیر البیان",
+  "subtitle": [
+   "Khair-ul Bayan, the book of Pir Roshan of Kaniguram",
+   "کانیگرم کے پیر روشان کی کتاب",
+   "د پیر روښان کتاب"
+  ],
+  "author": "Bayazid Roshan (بایزید روښان)",
+  "parts": [
+   {
+    "file": "Ormuri Books/Khair Ul Bayan by Pir Roshan.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 579,
+    "type": "pdf"
+   }
+  ],
+  "pages": 579
+ },
+ {
+  "id": "roshan-study",
+  "shelf": "history",
+  "lang": [
+   "ps"
+  ],
+  "year": 2006,
+  "title": "په حالنامه کې د بایزید روښان عرفاني او فلسفي څېره",
+  "subtitle": [
+   "A study of Pir Roshan's thought in the Halnama",
+   "حالنامہ کی روشنی میں پیر روشان کے افکار",
+   "د حالنامې له مخې د پیر روښان د افکارو څېړنه"
+  ],
+  "author": "Muhammad Akbar Kargar (محمد اکبر کرگر)",
+  "parts": [
+   {
+    "file": "Ormuri Books/په حالنامه کې د بایزید روښان عرفاني او فلسفي څېره - ketabton.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 293,
+    "type": "pdf"
+   }
+  ],
+  "pages": 293
+ },
+ {
+  "id": "leech-1838",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 1838,
+  "ltr": true,
+  "start": 51,
+  "title": "A Vocabulary of the Baraky Language",
+  "subtitle": [
+   "The first printed list of Ormuri words",
+   "ارمڑی الفاظ کی پہلی مطبوعہ فہرست",
+   "د ارمړي د کلمو لومړی چاپ شوی لړلیک"
+  ],
+  "author": "Lieut. R. Leech",
+  "parts": [
+   {
+    "file": "Ormuri Books/Epitome of the grammars of the Brahuiky, Balochky and Panjabi languages with vocabularies of the Baraky, Pashi, Laghmani, Cashgari, Teerhai and Deer dialects.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 62,
+    "type": "pdf"
+   }
+  ],
+  "pages": 62
+ },
+ {
+  "id": "grierson-1918",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 1918,
+  "ltr": true,
+  "title": "The Ormuri or Bargista Language",
+  "subtitle": [
+   "Sounds, grammar and vocabulary of Ormuri",
+   "ارمڑی کی آوازیں، قواعد اور الفاظ",
+   "د ارمړي غږونه، ګرامر او کلمې"
+  ],
+  "author": "Sir George A. Grierson",
+  "parts": [
+   {
+    "file": "Ormuri Books/Prepared/Grierson 1918 The Ormuri or Bargista Language.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": -15,
+    "pages": 117,
+    "type": "pdf"
+   }
+  ],
+  "pages": 117
+ },
+ {
+  "id": "lsi-1921",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 1921,
+  "ltr": true,
+  "start": 144,
+  "open": 8,
+  "title": "Linguistic Survey of India, Vol. X: Eranian Family",
+  "subtitle": [
+   "Pashto, Ormuri and Balochi: the complete volume",
+   "پشتو، ارمڑی اور بلوچی: مکمل جلد",
+   "پښتو، ارمړي او بلوچي: بشپړ ټوک"
+  ],
+  "author": "Sir George A. Grierson",
+  "parts": [
+   {
+    "file": "Ormuri Books/Linguistic-Survery-Of-India-The-Specimens-Of-Languages-Of-The-Eranian-Family-Vol10.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": -20,
+    "pages": 576,
+    "type": "pdf"
+   }
+  ],
+  "pages": 576
+ },
+ {
+  "id": "lsi-ormuri",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "ltr": true,
+  "title": "Linguistic Survey: Ormuri or Bargista",
+  "subtitle": [
+   "Only the Ormuri chapters of Vol. X, from a later reprint",
+   "جلد 10 کے صرف ارمڑی ابواب، بعد کی اشاعت سے",
+   "د لسم ټوک یوازې د ارمړي برخې، له وروسته چاپ څخه"
+  ],
+  "author": "Sir George A. Grierson",
+  "parts": [
+   {
+    "file": "Ormuri Books/Prepared/Linguistic Survey Ormuri chapters.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 195,
+    "type": "pdf"
+   }
+  ],
+  "pages": 195
+ },
+ {
+  "id": "morgenstierne-1926",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 1926,
+  "ltr": true,
+  "start": 16,
+  "title": "Report on a Linguistic Mission to Afghanistan",
+  "subtitle": [
+   "Languages of Afghanistan, with a section on Ormuri",
+   "افغانستان کی زبانیں، ارمڑی کے حصے کے ساتھ",
+   "د افغانستان ژبې، د ارمړي له برخې سره"
+  ],
+  "author": "Georg Morgenstierne",
+  "parts": [
+   {
+    "file": "Ormuri Books/1925 Report on a Linguistic Mission to Afghanistan by Morgenstierne s.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": -1,
+    "pages": 102,
+    "type": "pdf"
+   }
+  ],
+  "pages": 102
+ },
+ {
+  "id": "morgenstierne-1929",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 1929,
+  "ltr": true,
+  "start": 314,
+  "open": 3,
+  "title": "Indo-Iranian Frontier Languages, Vol. I: Parachi and Ormuri",
+  "subtitle": [
+   "Grammar, texts and vocabulary of both languages",
+   "دونوں زبانوں کے قواعد، متون اور الفاظ",
+   "د دواړو ژبو ګرامر، متنونه او کلمې"
+  ],
+  "author": "Georg Morgenstierne",
+  "parts": [
+   {
+    "file": "Ormuri Books/Indo-Iranian Frontier Languages; Vol. I; Parachi and Ormuri (1).pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": -8,
+    "pages": 438,
+    "type": "pdf"
+   }
+  ],
+  "pages": 438
+ },
+ {
+  "id": "survey-1992",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 1992,
+  "ltr": true,
+  "start": 71,
+  "title": "Sociolinguistic Survey of Northern Pakistan, Vol. 4: Pashto, Waneci, Ormuri",
+  "subtitle": [
+   "Who speaks Ormuri, where and how much",
+   "ارمڑی کون، کہاں اور کتنی بولتا ہے",
+   "ارمړي څوک، چېرته او څومره وايي"
+  ],
+  "author": "Daniel G. Hallberg",
+  "parts": [
+   {
+    "file": "Ormuri Books/SOCIOLINGUISTIC SURVEY OF NORTHERN PAKISTAN VOLUME 4 PASHTO, WANECI, ORMURI.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": -17,
+    "pages": 194,
+    "type": "pdf"
+   }
+  ],
+  "pages": 194
+ },
+ {
+  "id": "dying-languages",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 2001,
+  "ltr": true,
+  "title": "Dying Languages with Special Focus on Ormuri",
+  "subtitle": [
+   "An article on endangered languages",
+   "خطرے سے دوچار زبانوں پر مضمون",
+   "د له منځه تلونکو ژبو په اړه مقاله"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Books/dying-languages.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 17,
+    "type": "pdf"
+   }
+  ],
+  "pages": 17
+ },
+ {
   "id": "ormuri-language",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
   "ltr": true,
   "title": "Ormuri Language (Takkar)",
   "subtitle": [
@@ -264,5 +740,65 @@
    }
   ],
   "pages": 7
+ },
+ {
+  "id": "efimov-2011",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 2011,
+  "ltr": true,
+  "title": "The Ormuri Language in Past and Present",
+  "subtitle": [
+   "A full study of Ormuri and its history",
+   "ارمڑی اور اس کی تاریخ کا مکمل مطالعہ",
+   "د ارمړي او د هغې د تاریخ بشپړه څېړنه"
+  ],
+  "author": "V. A. Efimov",
+  "parts": [
+   {
+    "file": "Ormuri Books/Ormuri Language in Past and Present (Efimov).pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": -15,
+    "pages": 334,
+    "type": "pdf"
+   }
+  ],
+  "pages": 334
+ },
+ {
+  "id": "trofimov-2018",
+  "shelf": "research",
+  "lang": [
+   "en"
+  ],
+  "year": 2018,
+  "ltr": true,
+  "title": "On the Place of Parachi and Ormuri among the Iranian Languages",
+  "subtitle": [
+   "Which languages Ormuri is related to",
+   "ارمڑی کا تعلق کن زبانوں سے ہے",
+   "ارمړي له کومو ژبو سره تړاو لري"
+  ],
+  "author": "Artem Trofimov",
+  "parts": [
+   {
+    "file": "Ormuri Books/On the place of Parachi and Ormuri among the Iranian languages by Artem Trofimov.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 277,
+    "pages": 16,
+    "type": "pdf"
+   }
+  ],
+  "pages": 16
  }
 ]
