@@ -20,7 +20,7 @@ const I = {
   ask: icon('<path d="M4 5h16v11H9l-5 4z"/>'), dictionary: icon('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>'),
   grammar: icon('<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'), check: icon('<path d="M4 12.5l5 5L20 6.5"/>'), library: icon('<path d="M5 4v16M9 4v16M13 4.5l5 15.5"/>'),
   keyboard: icon('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8"/>'), copy: icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
-  share: icon('<path d="M12 15V4M8 7.5 12 4l4 3.5M5 13v6h14v-6"/>'), theme: icon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>'), warn: icon('<path d="M12 4 3 20h18zM12 10v4.5M12 17.3v.01"/>'), go: icon('<path d="m9 5 7 7-7 7"/>'),
+  share: icon('<path d="M12 15V4M8 7.5 12 4l4 3.5M5 13v6h14v-6"/>'), theme: icon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>'), warn: icon('<path d="M12 4 3 20h18zM12 10v4.5M12 17.3v.01"/>'), go: icon('<path d="m9 5 7 7-7 7"/>'), back: icon('<path d="m15 5-7 7 7 7"/>').replace("<svg", '<svg class="flip"'),
 };
 
 async function request(path, body) {
@@ -142,6 +142,7 @@ $("#keyboard").addEventListener("click", (e) => {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 });
 const kbButton = (id) => `<button type="button" class="btn ghost icon" data-kb="${id}" aria-pressed="false" title="${t("keyboard")}" aria-label="${t("keyboard")}">${I.keyboard}</button>`;
+const finder = (id, hint) => `<div class="finder"><label class="sr" for="${id}">${hint}</label><input class="input" id="${id}" type="search" dir="auto" autocomplete="off" placeholder="${hint}" />${kbButton(id)}</div>`;
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-kb]");
   if (!b) return;
@@ -173,10 +174,10 @@ function askPage(rest) {
   sendLabel(); turns(); starters(); daily();
 }
 /* The same word for everyone on one day; data/daily.json holds the list. */
+const dailyId = () => { const now = new Date(); return info.daily[Math.floor((now - now.getTimezoneOffset() * 60000) / 86400000) % info.daily.length]; };
 async function daily() {
   if (!$("#daily") || !info?.daily?.length || chat.turns.length) return;
-  const now = new Date(), day = Math.floor((now - now.getTimezoneOffset() * 60000) / 86400000);
-  const { entry: e } = await api("/api/dictionary?id=" + info.daily[day % info.daily.length]).catch(() => ({})), el = $("#daily");
+  const { entry: e } = await api("/api/dictionary?id=" + dailyId()).catch(() => ({})), el = $("#daily");
   if (!e || !el || chat.turns.length) return;
   const first = (s) => (s || "").split(/[،,;]/)[0].trim();
   el.className = "";
@@ -301,21 +302,27 @@ const dict = { q: "", cls: "", entries: [], total: 0, seq: 0 };
 const CLASSES = ["noun", "verb", "adjective", "adverb", "pronoun", "particle", "phrase"];
 function dictionaryPage(id) {
   if (!$("#dq")) {
-    main.innerHTML = `<div class="page-head"><h1>${t("dictTitle")}</h1></div>
-      <div class="search-row"><label class="sr" for="dq">${t("dictPh")}</label><input class="input" id="dq" type="search" dir="auto" autocomplete="off" placeholder="${t("dictPh")}" />
-        ${kbButton("dq")}<select class="select" id="dc" aria-label="${t("kind")}"><option value="">${t("allClasses")}</option>${CLASSES.map((c) => `<option value="${c}">${t("c_" + c)}</option>`).join("")}</select></div>
-      <div class="split" id="split"><div class="list-side"><p class="muted small" id="dn" role="status" style="margin-bottom:.4rem"></p><div class="panel list"><ul id="dl"></ul><div id="dm"></div></div></div>
-      <div class="detail-side optional"><button class="btn back" type="button" id="dback" style="margin-bottom:.75rem">${t("back")}</button><div class="panel detail pad" id="dd" tabindex="-1"></div></div></div>`;
-    $("#dq").value = dict.q; $("#dc").value = dict.cls;
+    main.innerHTML = `<div class="finding" id="dtop"><h1>${t("dictTitle")}</h1>${finder("dq", t("dictPh"))}
+        <div class="shelf-tabs" id="dc" role="group" aria-label="${t("kind")}">${["", ...CLASSES].map((c) => `<button type="button" data-c="${c}">${t(c ? "c_" + c : "allClasses")}</button>`).join("")}</div></div>
+      <div class="split" id="split"><div class="list-side"><p class="muted small" id="dn" role="status"></p><div class="panel list"><ul id="dl"></ul><div id="dm"></div></div></div>
+      <div class="detail-side optional"><button class="btn ghost back" type="button" id="dback">${I.back}${t("back")}</button><div class="panel detail pad" id="dd" tabindex="-1"></div></div></div>`;
+    $("#dq").value = dict.q;
     let wait;
     $("#dq").oninput = (e) => { clearTimeout(wait); wait = setTimeout(() => { dict.q = e.target.value; if (location.hash !== "#dictionary") location.hash = "dictionary"; loadDict(); }, 200); };
-    $("#dc").onchange = (e) => { dict.cls = e.target.value; loadDict(); };
+    const press = () => $("#dc").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === dict.cls));
+    $("#dc").querySelectorAll("button").forEach((b) => b.onclick = () => { dict.cls = b.dataset.c; press(); b.scrollIntoView({ block: "nearest", inline: "center" }); loadDict(); });
+    press();
     $("#dback").onclick = () => { location.hash = "dictionary"; };
     loadDict();
   }
-  $("#split").classList.toggle("open", !!id);
+  const split = $("#split"), narrow = matchMedia("(max-width: 860px)").matches, wasOpen = split.classList.contains("open");
+  if (id && !wasOpen) dict.at = scrollY;
+  split.classList.toggle("open", !!id); $("#dtop").classList.toggle("open", !!id);
   document.querySelectorAll("#dl .item").forEach((b) => b.toggleAttribute("aria-current", b.dataset.id === id));
-  if (id) entry(id); else $("#dd").innerHTML = `<p class="muted">${t("pick")}</p>`;
+  if (id) return entry(id);
+  $("#dd").innerHTML = `<p class="muted">${t("pick")}</p>`;
+  if (narrow) { if (wasOpen) scrollTo(0, dict.at || 0); } // back at the place in the list that was left
+  else if (info?.daily?.length) entry(String(dailyId()), true);
 }
 async function loadDict(more = false) {
   const seq = ++dict.seq;
@@ -324,7 +331,7 @@ async function loadDict(more = false) {
     if (seq !== dict.seq || !$("#dl")) return;
     dict.entries = more ? dict.entries.concat(d.entries) : d.entries;
     dict.total = d.total;
-    $("#dn").textContent = t("entries", { n: num(d.total) });
+    $("#dn").textContent = dict.q.trim() || dict.cls ? t("entries", { n: num(d.total) }) : "";
     const id = location.hash.split("/")[1];
     $("#dl").innerHTML = dict.entries.map((e) => `<li><button type="button" class="item" data-id="${e.id}" ${String(e.id) === id ? "aria-current" : ""}><span>${esc(lang === "en" ? e.short || e.ur : e.ur || e.short)}</span><span class="muted ipa" style="text-align:start">${esc(e.ipa)}</span><span class="or" lang="oru">${esc(e.word)}</span></button></li>`).join("") || `<li class="empty">${t("noHits")}</li>`;
     $("#dl").querySelectorAll(".item").forEach((b) => b.onclick = () => { location.hash = "dictionary/" + b.dataset.id; });
@@ -332,22 +339,23 @@ async function loadDict(more = false) {
     if ($("#dm button")) $("#dm button").onclick = () => loadDict(true);
   } catch (e) { if ($("#dl")) $("#dl").innerHTML = `<li class="empty">${errorText(e)}</li>`; }
 }
-async function entry(id) {
+/* `today`: the word of the day fills the empty side of a wide screen until a word is chosen */
+async function entry(id, today = false) {
   const box = $("#dd");
   try {
     const { entry: e } = await api("/api/dictionary?id=" + encodeURIComponent(id));
-    if (location.hash !== "#dictionary/" + id || !$("#dd")) return;
+    if (location.hash !== (today ? "#dictionary" : "#dictionary/" + id) || !$("#dd")) return;
     const en = `<bdi dir="ltr" lang="en">${esc(e.en)}</bdi>`, ur = `<bdi dir="rtl" lang="ur">${esc(e.ur)}</bdi>`, urFirst = lang !== "en" && e.ur;
     const kind = CLASSES.includes(e.class) ? t("c_" + e.class).replace(/s$/, "") : esc(e.pos); // "Nouns" → "Noun"
-    const rows = [[t("sound"), `<span class="ipa">${esc(e.ipa)}</span>`], [t("kind"), kind], urFirst ? e.en && [t("english"), en] : e.ur && [t("urdu"), ur],
-      e.class === "noun" && [t("gender"), t(e.gender || "nogender")], e.plural && [t("plural"), `<bdi class="or">${esc(e.plural)}</bdi> ${e.plural_source === "rule" ? `<span class="muted">(${t("predicted")})</span>` : ""}`],
-      e.feminine && [t("fem"), `<bdi class="or">${esc(e.feminine)}</bdi>`], [t("seen"), t("times", { n: num(e.count) })]].filter(Boolean);
-    box.innerHTML = `<div class="stack"><div><h2 class="entry-word" lang="oru">${esc(e.word)}</h2><p class="lead">${urFirst ? ur : en}</p></div>
-      <dl class="dl">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
+    const rows = [urFirst ? e.en && [t("english"), en] : e.ur && [t("urdu"), ur], e.plural && [t("plural"), `<bdi class="or">${esc(e.plural)}</bdi> ${e.plural_source === "rule" ? `<span class="muted small">(${t("predicted")})</span>` : ""}`],
+      e.feminine && [t("fem"), `<bdi class="or">${esc(e.feminine)}</bdi>`]].filter(Boolean);
+    const about = [kind, e.class === "noun" && (e.gender ? t(e.gender) : `${t("gender")}: ${t("nogender")}`), `${t("seen")}: ${t("times", { n: num(e.count) })}`].filter(Boolean);
+    box.innerHTML = `<div class="stack"><div>${today ? `<p class="tag">${t("daily")}</p>` : ""}<div class="entry-head"><h2 class="entry-word" lang="oru">${esc(e.word)}</h2><span class="ipa">${esc(e.ipa)}</span></div><p class="lead">${urFirst ? ur : en}</p><p class="facts">${about.map((x) => `<span>${x}</span>`).join("")}</p></div>
+      ${rows.length ? `<dl class="dl">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>` : ""}
       ${e.examples.length ? `<div><h3>${t("examples")}</h3>${e.examples.map((x) => `<div class="quote"><p class="or" lang="oru">${esc(x.or)}</p><p class="ipa small">${esc(x.ipa)}</p><p dir="auto">${esc(lang === "en" ? x.en || x.ur : x.ur || x.en)}</p></div>`).join("")}</div>` : ""}
       ${e.usage.length ? `<div><h3>${t("usage")}</h3>${e.usage.map((u) => `<div class="quote"><p class="or" lang="oru">${esc(u.or)}</p></div>`).join("")}</div>` : ""}</div>`;
     box.scrollTop = 0;
-    if (matchMedia("(max-width: 860px)").matches) scrollTo(0, 0);
+    if (!today && matchMedia("(max-width: 860px)").matches) scrollTo(0, 0);
   } catch (e) { box.innerHTML = `<p>${errorText(e)}</p>`; }
 }
 
@@ -367,19 +375,22 @@ async function grammarPage(id) {
     const opt = (list, cur) => list.map(([v, label]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`).join("");
     const nouns = verbData.nouns.map((n) => [n.en, `${TEXT["n_" + n.en] ? t("n_" + n.en) : n.en} · ${n.word}`]);
     const pick = (name, label, list) => `<label class="field"><span>${label}</span><select class="select" name="${name}">${opt(list, form[name])}</select></label>`;
-    main.innerHTML = `<div class="page-head"><h1>${t("gramTitle")}</h1><p class="muted">${t("gramLead")}</p></div><div class="stack">
+    const extra = form.gender === "f" || form.time || form.place || form.plural || form.negative;
+    main.innerHTML = `<h1 class="sr">${t("gramTitle")}</h1><div class="stack">
       <nav class="switch" id="gtabs"><a href="#grammar">${t("builder")}</a><a href="#grammar/${form.verb}">${t("verbs")}</a></nav>
-      <section class="panel" id="gbuild" aria-label="${t("builder")}"><div class="line result" id="br" aria-live="polite"></div><div class="pad"><form id="bf" class="builder">
-        ${pick("subject", t("subject"), [...PERSONS.map((p) => [p, t(p)]), ...nouns.slice(0, 13)])}${pick("gender", t("gender"), [["m", t("man")], ["f", t("woman")]])}
+      <section class="panel" id="gbuild" aria-label="${t("builder")}"><div class="line result" id="br" aria-live="polite"></div><div class="pad"><form id="bf"><div class="builder">
+        ${pick("subject", t("subject"), [...PERSONS.map((p) => [p, t(p)]), ...nouns.slice(0, 13)])}
         ${pick("verb", t("verb"), verbData.verbs.filter((v) => v.id !== "be").map((v) => [v.id, vname(v)]))}
         ${pick("tense", t("tense"), [["present", t("Present")], ["future", t("Future")], ["past", t("Past")], ["past_continuous", t("past_continuous")], ["past_perfect", t("past_perfect")], ["imperative", t("imperative")], ["prohibitive", t("prohibitive")]])}
-        ${pick("object", t("object"), [["", t("none")], ...nouns])}${pick("time", t("time"), [["", t("none")], ...Object.keys(verbData.times).map((x) => [x, t(x)])])}
-        ${pick("place", t("place"), [["", t("none")], ...nouns.filter((n) => verbData.places.includes(n[0]))])}${pick("rel", "…", ["to", "in", "from"].map((r) => [r, t(r)]))}
-        <label class="row"><input type="checkbox" name="plural" ${form.plural ? "checked" : ""} /> ${t("object")}: ${t("plur")}</label><label class="row"><input type="checkbox" name="negative" ${form.negative ? "checked" : ""} /> ${t("negative")}</label></form></div></section>
+        ${pick("object", t("object"), [["", t("none")], ...nouns])}</div>
+        <details class="fold" ${extra ? "open" : ""}><summary>${t("options")}</summary><div class="builder">
+        ${pick("gender", t("gender"), [["m", t("man")], ["f", t("woman")]])}${pick("time", t("time"), [["", t("none")], ...Object.keys(verbData.times).map((x) => [x, t(x)])])}
+        ${pick("place", t("place"), [["", t("none")], ...nouns.filter((n) => verbData.places.includes(n[0]))])}${pick("rel", t("way"), ["to", "in", "from"].map((r) => [r, t(r)]))}
+        <label class="tick"><input type="checkbox" name="negative" ${form.negative ? "checked" : ""} /> ${t("negative")}</label><label class="tick"><input type="checkbox" name="plural" ${form.plural ? "checked" : ""} /> ${t("plurObject")}</label></div></details></form></div></section>
       <section class="split" id="gsplit" aria-label="${t("verbs")}"><label class="field verb-select"><span>${t("verb")}</span><select class="select" id="vs">${opt(verbData.verbs.map((v) => [v.id, `${vname(v)} · ${v.infinitive}`]), verb)}</select></label>
-      <div class="panel list verb-list"><ul style="max-height:min(640px, 70vh);overflow:auto">${verbData.verbs.map((v) => `<li><button type="button" class="item" data-v="${v.id}"><span>${esc(vname(v))}</span><span class="or" lang="oru">${esc(v.infinitive)}</span></button></li>`).join("")}</ul></div>
+      <div class="panel list verb-list"><ul id="vl">${verbData.verbs.map((v) => `<li><button type="button" class="item" data-v="${v.id}"><span>${esc(vname(v))}</span><span class="or" lang="oru">${esc(v.infinitive)}</span></button></li>`).join("")}</ul></div>
       <div class="panel" id="vt" tabindex="-1"></div></section></div>`;
-    $("#bf").onchange = () => { const f = $("#bf"); for (const k in form) form[k] = f[k].type === "checkbox" ? f[k].checked : f[k].value; buildSentence(); };
+    $("#bf").onchange = () => { const f = $("#bf"); for (const k in form) if (f[k]) form[k] = f[k].type === "checkbox" ? f[k].checked : f[k].value; buildSentence(); };
     main.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { location.hash = "grammar/" + b.dataset.v; });
     $("#vs").onchange = (e) => { location.hash = "grammar/" + e.target.value; };
   }
@@ -390,13 +401,17 @@ async function grammarPage(id) {
   if (!id) { if ([...$("#bf").verb.options].some((o) => o.value === verb)) $("#bf").verb.value = verb; else form.verb = $("#bf").verb.value; buildSentence(); return; }
   $("#vs").value = verb;
   main.querySelectorAll("[data-v]").forEach((b) => b.toggleAttribute("aria-current", b.dataset.v === verb));
+  const list = $("#vl"), mark = list.querySelector("[aria-current]"), top = mark.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  if (top < 0 || top > list.clientHeight - mark.offsetHeight) list.scrollTop += top - list.clientHeight / 3; // the chosen verb is in view
   verbTable(verb);
 }
 async function buildSentence() {
   const noun = (en) => verbData.nouns.find((n) => n.en === en)?.word;
   const cmd = ["imperative", "prohibitive"].includes(form.tense), person = PERSONS.includes(form.subject);
   const f = $("#bf");
-  f.gender.disabled = !person; f.rel.disabled = !form.place; f.plural.disabled = !form.object;
+  // choices that would change nothing are not shown
+  const offer = (el, on) => el.closest("label").classList.toggle("hidden", !on);
+  offer(f.gender, person); offer(f.rel, form.place); offer(f.plural, form.object); offer(f.negative, !cmd);
   const frame = { subject: person ? { person: cmd && !form.subject.startsWith("2") ? "2sg" : form.subject, gender: form.gender } : cmd ? { person: "2sg" } : { word: noun(form.subject) },
     verb: form.verb, tense: form.tense, negative: form.negative && !cmd, object: form.object ? { word: noun(form.object), pl: form.plural } : null, time: form.time, place: form.place ? { word: noun(form.place), rel: form.rel } : null };
   try {
@@ -417,23 +432,38 @@ async function verbTable(id) {
     const v = await api("/api/verbs?id=" + encodeURIComponent(id)), el = $("#vt");
     if (!el) return;
     const label = (s) => s.split(" · ").map(t).join(" · ");
-    const guess = v.rows.some((r) => r.cells.some((c) => c.text && !c.attested));
-    el.innerHTML = `<div class="pad"><h2 class="entry-word" lang="oru" style="font-size:1.9rem">${esc(v.infinitive)}</h2><p><span class="ipa">${esc(v.ipa)}</span> · ${esc(lang === "en" ? v.en : v.ur || v.en)}</p>${v.note && lang === "en" ? `<p class="muted small">${prose(v.note)}</p>` : ""}<p class="muted small hidden" id="swipe">${t("swipe")}</p></div>
-      <div class="table-wrap" tabindex="0"><table><thead><tr><th></th>${v.rows.map((r) => `<th scope="col">${label(r.label)}</th>`).join("")}</tr></thead><tbody>${PERSONS.map((p, i) => `<tr><th scope="row">${t(p)}</th>${v.rows.map((r) => { const c = r.cells[i]; return `<td class="or" lang="oru">${c.text ? c.attested ? esc(c.text) : `<span class="guess">${esc(c.text)}</span>` : '<span class="muted">–</span>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
-      ${guess ? `<p class="pad small muted">${t("guess")}</p>` : ""}`;
-    sideways(el.querySelector(".table-wrap"));
+    const guess = (rows) => rows.some((r) => r.cells.some((c) => c.text && !c.attested)) ? `<p class="small muted guess-note">${t("guess")}</p>` : "";
+    const cell = (c) => c.attested ? esc(c.text) : `<span class="guess">${esc(c.text)}</span>`;
+    el.innerHTML = `<div class="pad"><div class="entry-head"><h2 class="entry-word" lang="oru">${esc(v.infinitive)}</h2><span class="ipa">${esc(v.ipa)}</span></div><p class="lead">${esc(lang === "en" ? v.en : v.ur || v.en)}</p>${v.note && lang === "en" ? `<p class="muted small">${prose(v.note)}</p>` : ""}
+        <div class="shelf-tabs" id="vtabs" role="group" aria-label="${t("tense")}">${v.rows.map((r, i) => `<button type="button" data-row="${i}">${label(r.label)}</button>`).join("")}</div><div id="vforms" aria-live="polite"></div></div>
+      ${v.rows.length > 1 ? `<details class="fold whole"><summary>${t("wholeTable")}</summary><p class="muted small hidden" id="swipe">${t("swipe")}</p>
+      <div class="table-wrap" tabindex="0"><table><thead><tr><th></th>${v.rows.map((r) => `<th scope="col">${label(r.label)}</th>`).join("")}</tr></thead><tbody>${PERSONS.map((p, i) => `<tr><th scope="row">${t(p)}</th>${v.rows.map((r) => `<td class="or" lang="oru">${r.cells[i].text ? cell(r.cells[i]) : '<span class="muted">–</span>'}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${guess(v.rows)}</details>` : ""}`;
+    const show = (i) => {
+      const r = v.rows[i];
+      form.shown = r.label;
+      $("#vtabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.row === i));
+      $("#vforms").innerHTML = `<dl class="forms">${PERSONS.map((p, n) => r.cells[n].text ? `<div><dt>${t(p)}</dt><dd class="or" lang="oru">${cell(r.cells[n])}</dd></div>` : "").join("")}</dl>${guess([r])}`;
+    };
+    // the same tense stays chosen from verb to verb
+    $("#vtabs").querySelectorAll("button").forEach((b) => b.onclick = () => { show(+b.dataset.row); b.scrollIntoView({ block: "nearest", inline: "center" }); });
+    show(Math.max(0, v.rows.findIndex((r) => r.label === form.shown)));
+    const whole = el.querySelector(".whole");
+    if (whole) whole.ontoggle = () => { if (whole.open) sideways(whole.querySelector(".table-wrap")); };
   } catch (e) { if ($("#vt")) $("#vt").innerHTML = `<p class="pad">${errorText(e)}</p>`; }
 }
 
 /* ---------- Check ---------- */
 let checkText = "";
 function checkPage() {
-  main.innerHTML = `<div class="narrow stack"><div class="page-head" style="margin:0"><h1>${t("checkTitle")}</h1><p class="muted">${t("checkLead")}</p></div>
-    <form class="panel composer" id="cf"><label class="sr" for="ct">${t("checkTitle")}</label><textarea class="or" id="ct" dir="rtl" lang="oru" maxlength="2000" style="font-family:var(--or);font-size:1.4rem" placeholder="${t("checkPh")}"></textarea>
-    <div class="composer-bar">${kbButton("ct")}<button class="btn primary send" type="submit">${t("checkBtn")}</button></div></form><div id="cr" aria-live="polite"></div></div>`;
-  const box = $("#ct");
+  main.innerHTML = `<div class="narrow stack ask fresh" id="checkpage"><div class="page-head"><h1>${t("checkTitle")}</h1><p class="muted">${t("checkLead")}</p></div>
+    <form class="panel composer" id="cf"><label class="sr" for="ct">${t("checkTitle")}</label><textarea class="or" id="ct" dir="rtl" lang="oru" maxlength="2000" rows="1" placeholder="${t("checkPh")}"></textarea>
+    <div class="composer-bar">${kbButton("ct")}<button class="btn primary send" type="submit">${t("checkBtn")}</button></div></form><div class="chips one" id="cx"><button type="button">${t("tryExample")}</button></div><div id="cr" aria-live="polite"></div></div>`;
+  const box = $("#ct"), grow = () => { box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };
   box.value = checkText;
-  box.oninput = () => { checkText = box.value; };
+  box.oninput = () => { checkText = box.value; grow(); };
+  grow(); document.fonts?.ready.then(grow);
+  // a sentence with one wrong ending shows what the check does
+  $("#cx button").onclick = () => { box.value = "از بُو نوړی خوری"; box.dispatchEvent(new Event("input")); $("#cf").requestSubmit(); };
   box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cf").requestSubmit(); } };
   $("#cf").onsubmit = async (e) => {
     e.preventDefault();
@@ -442,19 +472,24 @@ function checkPage() {
     try {
       const r = await api("/api/check", { text: box.value });
       if (!$("#cr")) return;
+      $("#checkpage").classList.remove("fresh"); $("#cx").classList.add("hidden");
       $("#cr").innerHTML = `<div class="panel answer"><div class="line">${sentence(r)}${r.errors.length ? `<div class="issues bad">${r.errors.map(issue).join("")}</div>` : `<div class="issues good"><p>${t("checkOk")}</p></div>`}${r.notes.length ? `<div class="issues">${r.notes.map(issue).join("")}</div>` : ""}</div>
-        <div class="answer-foot"><span>${t("tapHint")}</span><button type="button" class="btn" id="cai">${t("fixBtn")}</button></div></div>`;
+        <div class="answer-foot">${store.get("ormuri_tapped", 0) ? "" : `<span id="taphint">${t("tapHint")}</span>`}<button type="button" class="btn" id="cai">${t("fixBtn")}</button></div></div>`;
       $("#cai").onclick = () => ask(box.value, "check");
     } catch (err) { if ($("#cr")) $("#cr").innerHTML = `<div class="panel pad">${esc(errorText(err))}</div>`; }
   };
 }
 
 /* ---------- Library ---------- */
-const lib = { works: null, books: null, q: "", shelf: "all", zoom: 1, pdf: null, url: "" };
+const lib = { works: null, books: null, q: "", shelf: "all", zoom: 1, pdf: null, url: "", at: 0, back: false };
 const SHELVES = ["ormuri", "learn", "history", "research"];
 /* "Name (نام)": the name in the script the reader uses */
 const byLine = (b) => { const m = /^(.*?) \((.*)\)$/.exec(b.author); return m ? m[lang === "en" ? 1 : 2] : b.author; };
+/* the typed texts carry both names too, and their pages are called "Page 12" in the data */
+const ownName = (s) => { const m = /^(.*?) \((.*)\)$/.exec(s); return m && /[\u0600-\u06ff]/.test(m[2]) ? m[lang === "en" ? 1 : 2] : s; };
+const partName = (s) => { const m = /^Page (\d+)$/.exec(s); return m ? t("page", { n: m[1] }) : s; };
 const bookFacts = (b) => [b.lang.map((l) => t("l_" + l)).join(lang === "en" ? ", " : "، "), b.year, t("pages", { n: num(b.pages) })].filter(Boolean).join(" · ");
+const backToShelf = () => `<a class="btn ghost icon" href="#library" title="${t("allWorks")}" aria-label="${t("allWorks")}">${I.back}</a>`;
 const booksList = async () => lib.books ||= (await api("/api/books")).books;
 async function libraryPage(workId, itemId) {
   const at = location.hash, stale = () => location.hash !== at;
@@ -462,34 +497,40 @@ async function libraryPage(workId, itemId) {
     if (!workId) {
       await Promise.all([booksList(), lib.works || api("/api/corpus").then((d) => { lib.works = d.works; })]);
       if (stale()) return;
-      main.innerHTML = `<div class="page-head"><h1>${t("libTitle")}</h1><p class="muted">${t("libLead")}</p></div>
-        <div class="search-row" style="grid-template-columns:1fr auto"><label class="sr" for="lq">${t("libPh")}</label><input class="input" id="lq" type="search" dir="auto" autocomplete="off" placeholder="${t("libPh")}" />${kbButton("lq")}</div><div id="lr"></div>`;
+      main.innerHTML = `<div class="finding"><div class="lib-head"><h1>${t("libTitle")}</h1><div class="keep-all small" id="keepall"></div></div>${finder("lq", t("libPh"))}</div><div id="lr"></div>`;
+      keepAll();
       const box = $("#lq"); let wait, seq = 0;
       const show = async () => {
         const mine = ++seq;
         if (lib.q.trim().length < 2) {
-          const card = (b) => `<a class="book" href="#library/${b.id}"><img src="covers/${b.id}.webp" alt="" loading="lazy" /><span class="book-title"><bdi>${esc(b.title)}</bdi></span><span class="small book-sub">${esc(b.subtitle[LI[lang]])}</span><span class="muted small book-by"><bdi>${esc(byLine(b))}</bdi></span><span class="muted small">${bookFacts(b)}</span><span class="small kept hidden" data-kept="${b.id}">${t("bookKept")}</span></a>`;
-          $("#lr").innerHTML = `<div class="shelf-tabs" role="group" aria-label="${t("booksHead")}">${["all", ...SHELVES, "texts"].map((s) => `<button type="button" data-shelf="${s}">${t(s === "all" ? "shelfAll" : s === "texts" ? "textsHead" : "s_" + s)}</button>`).join("")}</div><div class="keep-all small" id="keepall"></div>
-            ${SHELVES.map((s) => `<section data-on="${s}"><h2 class="shelf-head">${t("s_" + s)}</h2><p class="muted small">${t("sd_" + s)}</p><div class="shelf">${lib.books.filter((b) => b.shelf === s).map(card).join("")}</div></section>`).join("")}
-            <section data-on="texts"><h2 class="shelf-head">${t("textsHead")}</h2><p class="muted small" style="margin-bottom:.75rem">${t("textsLead")}</p><div class="works">${lib.works.map((w) => `<button type="button" class="panel work" data-w="${w.id}"><h2 dir="auto">${esc(w.title)}</h2><span class="muted small" dir="auto">${esc(w.author)}</span><span class="small" dir="auto">${esc(w.genre)}</span><span class="muted small">${t("parts", { n: num(w.count) })}</span></button>`).join("")}</div></section>`;
+          const shelfHead = (s, name, about, n) => `<div class="shelf-head"><h2>${t(name)}</h2><button type="button" class="link small" data-all="${s}">${t("seeAll", { n: num(n) })}</button><p class="muted small">${t(about)}</p></div>`;
+          const card = (b) => `<a class="book" href="#library/${b.id}"><img src="covers/${b.id}.webp" alt="" loading="lazy" /><span class="book-title"><bdi>${esc(b.title)}</bdi></span><span class="muted small book-sub">${esc(b.subtitle[LI[lang]])}</span><span class="muted small book-by"><bdi>${esc(byLine(b))}</bdi></span><span class="muted small book-facts">${bookFacts(b)}</span><span class="small kept hidden" data-kept="${b.id}">${t("bookKept")}</span></a>`;
+          $("#lr").innerHTML = `<div class="shelf-tabs" role="group" aria-label="${t("booksHead")}">${["all", ...SHELVES, "texts"].map((s) => `<button type="button" data-shelf="${s}">${t(s === "all" ? "shelfAll" : s === "texts" ? "textsHead" : "s_" + s)}</button>`).join("")}</div>
+            ${SHELVES.map((s) => { const books = lib.books.filter((b) => b.shelf === s); return `<section data-on="${s}">${shelfHead(s, "s_" + s, "sd_" + s, books.length)}<div class="shelf">${books.map(card).join("")}</div></section>`; }).join("")}
+            <section data-on="texts">${shelfHead("texts", "textsHead", "textsLead", lib.works.length)}<div class="panel works">${lib.works.map((w) => `<button type="button" class="work" data-w="${w.id}"><span><b><bdi>${esc(ownName(w.title))}</bdi></b><span class="muted small"><bdi>${esc(ownName(w.author))}</bdi></span></span><span class="muted small">${t("parts", { n: num(w.count) })}</span></button>`).join("")}</div></section>`;
           $("#lr").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { location.hash = "library/" + b.dataset.w; });
           const pick = (s) => {
             lib.shelf = s;
+            $("#lr").classList.toggle("glance", s === "all"); // every shelf as one row to look along
             $("#lr").querySelectorAll("[data-shelf]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.shelf === s));
             $("#lr").querySelectorAll("[data-on]").forEach((x) => x.classList.toggle("hidden", s !== "all" && x.dataset.on !== s));
           };
           $("#lr").querySelectorAll("[data-shelf]").forEach((b) => b.onclick = () => { pick(b.dataset.shelf); b.scrollIntoView({ block: "nearest", inline: "center" }); });
+          $("#lr").querySelectorAll("[data-all]").forEach((b) => b.onclick = () => { pick(b.dataset.all); scrollTo(0, 0); $(`#lr [data-shelf="${b.dataset.all}"]`).scrollIntoView({ block: "nearest", inline: "center" }); });
           pick(lib.shelf);
-          markKept(); keepAll();
+          markKept();
           return;
         }
         const r = await api("/api/corpus?" + params({ q: lib.q.trim() }));
         if (mine !== seq || !$("#lr")) return;
-        $("#lr").innerHTML = `<div class="panel pad">${r.hits.map((h) => `<div class="quote"><p class="or" lang="oru">${esc(h.line)}</p><a class="small" dir="auto" href="#library/${h.work}/${encodeURIComponent(h.item)}">${esc(h.work_title)} · ${esc(h.title)}</a></div>`).join("") || `<p class="muted">${t("noHits")}</p>`}</div>`;
+        $("#lr").classList.remove("glance");
+        $("#lr").innerHTML = `<div class="panel pad">${r.hits.map((h) => `<div class="quote"><p class="or" lang="oru">${esc(h.line)}</p><a class="small" href="#library/${h.work}/${encodeURIComponent(h.item)}"><bdi>${esc(ownName(h.work_title))}</bdi> · <bdi>${esc(partName(h.title))}</bdi></a></div>`).join("") || `<p class="muted">${t("noHits")}</p>`}</div>`;
       };
       box.value = lib.q;
       box.oninput = () => { lib.q = box.value; clearTimeout(wait); wait = setTimeout(() => show().catch((e) => toast(errorText(e))), 250); };
-      return await show();
+      await show();
+      if (lib.back && !stale()) scrollTo(0, lib.at); // back at the shelf that was left
+      return;
     }
     const book = (await booksList()).find((b) => b.id === workId);
     if (stale()) return;
@@ -500,9 +541,9 @@ async function libraryPage(workId, itemId) {
     const text = await api("/api/corpus?" + params({ work: workId, item: item.id }));
     if (stale()) return;
     const go = (n) => `#library/${workId}/${encodeURIComponent(w.items[n].id)}`;
-    const nav = (where) => `<nav class="reader-nav ${where}" aria-label="${esc(w.title)}">${i ? `<a class="btn" href="${go(i - 1)}">${t("prev")}</a>` : "<span></span>"}<select class="select" aria-label="${t("parts", { n: "" })}">${w.items.map((x, n) => `<option value="${n}" ${n === i ? "selected" : ""}>${esc(x.title)}</option>`).join("")}</select>${i < w.items.length - 1 ? `<a class="btn" href="${go(i + 1)}">${t("next")}</a>` : "<span></span>"}</nav>`;
-    main.innerHTML = `<div class="narrow stack"><p><a href="#library">${t("allWorks")}</a></p><div class="page-head" style="margin:0"><h1 dir="auto">${esc(w.title)}</h1><p class="muted" dir="auto">${esc(w.author)}</p>${i ? "" : `<p class="small" dir="auto">${esc(w.desc)}</p>`}</div>
-      ${nav("above")}<article class="panel pad"><h2 dir="auto" style="margin-bottom:.5rem">${esc(item.title)}</h2><div class="reader" lang="oru">${esc(text.text)}</div></article>${nav("below")}</div>`;
+    const nav = (where) => `<nav class="reader-nav ${where}" aria-label="${esc(w.title)}">${i ? `<a class="btn" href="${go(i - 1)}">${t("prev")}</a>` : "<span></span>"}<select class="select" aria-label="${t("parts", { n: "" })}">${w.items.map((x, n) => `<option value="${n}" ${n === i ? "selected" : ""}>${esc(partName(x.title))}</option>`).join("")}</select>${i < w.items.length - 1 ? `<a class="btn" href="${go(i + 1)}">${t("next")}</a>` : "<span></span>"}</nav>`;
+    main.innerHTML = `<div class="narrow stack"><div class="book-bar">${backToShelf()}<div><h1><bdi>${esc(ownName(w.title))}</bdi></h1><p class="muted small"><bdi>${esc(ownName(w.author))}</bdi></p></div></div>
+      ${nav("above")}<article class="panel pad"><h2 class="muted small"><bdi>${esc(partName(item.title))}</bdi></h2><div class="reader" lang="oru">${esc(text.text)}</div></article>${nav("below")}</div>`;
     main.querySelectorAll(".reader-nav select").forEach((s) => { s.onchange = () => { location.hash = go(+s.value).slice(1); }; });
   } catch (e) { if (!stale()) main.innerHTML = `<div class="panel pad">${esc(errorText(e))}</div>`; }
 }
@@ -550,7 +591,7 @@ async function keepAll() {
   if (!el || all) return;
   if (!books.length) { el.innerHTML = `<span class="kept">${t("allKept")}</span>`; return; }
   if (navigator.onLine === false) { el.innerHTML = ""; return; }
-  el.innerHTML = `<button type="button" class="btn">${t("allSave", { n: (books.reduce((sum, b) => sum + b.bytes, 0) / 1048576).toFixed(0) })}</button>`;
+  el.innerHTML = `<button type="button" class="link">${t("allSave", { n: (books.reduce((sum, b) => sum + b.bytes, 0) / 1048576).toFixed(0) })}</button>`;
   el.querySelector("button").onclick = () => storeAll(books, true);
 }
 async function storeAll(books, asked) {
@@ -603,8 +644,8 @@ async function bookPage(b, page, stale) {
   }).join("");
   const go = (x) => `#library/${b.id}/${x}`;
   const nav = (where) => `<nav class="reader-nav ${where}" aria-label="${esc(b.title)}">${n > 1 ? `<a class="btn" href="${go(n - 1)}">${t("prev")}</a>` : "<span></span>"}<select class="select" aria-label="${t("goPage")}">${groups}</select>${n < b.pages ? `<a class="btn" href="${go(n + 1)}">${t("next")}</a>` : "<span></span>"}</nav>`;
-  main.innerHTML = `<div class="narrow stack"><div class="book-bar"><a href="#library">${t("allWorks")}</a><h1><bdi>${esc(b.title)}</bdi></h1>
-      <span class="row"><button type="button" class="btn icon" id="zout" aria-label="${t("zoomOut")}" title="${t("zoomOut")}">−</button><button type="button" class="btn icon" id="zin" aria-label="${t("zoomIn")}" title="${t("zoomIn")}">+</button></span>${n === (b.open || 1) ? `<p class="muted small" style="grid-column:1/-1">${esc(b.subtitle[LI[lang]])}<br><bdi>${esc(byLine(b))}</bdi> · ${bookFacts(b)}</p>` : ""}${b.start && n < b.start ? `<a class="btn to-part" href="${go(b.start)}">${t("ormuriPart")}</a>` : ""}</div>
+  main.innerHTML = `<div class="narrow stack"><div class="book-bar">${backToShelf()}<h1><bdi>${esc(b.title)}</bdi></h1>
+      <span class="zoom"><button type="button" class="btn ghost icon" id="zout" aria-label="${t("zoomOut")}" title="${t("zoomOut")}">−</button><button type="button" class="btn ghost icon" id="zin"aria-label="${t("zoomIn")}" title="${t("zoomIn")}">+</button></span>${n === (b.open || 1) ? `<p class="muted small" style="grid-column:1/-1">${esc(b.subtitle[LI[lang]])}<br><bdi>${esc(byLine(b))}</bdi> · ${bookFacts(b)}</p>` : ""}${b.start && n < b.start ? `<a class="btn to-part" href="${go(b.start)}">${t("ormuriPart")}</a>` : ""}</div>
     ${nav("above")}<div class="sheet" id="sheet" tabindex="0"><p class="muted pad" role="status">${t("loadingPage")}</p></div>
     <div class="small book-tools"><span id="keep"></span><a href="${part.url}" target="_blank" rel="noopener">${t("openFile")}</a></div>${nav("below")}</div>`;
   keepBook(b);
@@ -660,15 +701,15 @@ function contactPage() {
 let info = null;
 function aboutPage() {
   const iban = "PK62ASCM0001143230003241";
-  main.innerHTML = `<div class="narrow stack"><div class="page-head" style="margin:0"><h1>${t("about")}</h1><p>${t("aboutLead")}</p></div>
+  main.innerHTML = `<div class="narrow stack"><div class="page-head" style="margin:0"><h1>${t("about")}</h1><p>${t("aboutLead")}</p>${info ? `<p class="muted small">${t("foot", { e: num(info.entries), v: info.verbs, t: info.works, b: info.books })}</p>` : ""}</div>
     <section class="panel pad stack"><h2>${t("how")}</h2><p>${t("howText", { w: info ? num(info.running_words) : "200,000+" })}</p></section>
-    <section class="panel pad stack"><h2>${t("support")}</h2><p>${t("supportText")}</p><dl class="dl"><dt>${t("bank")}</dt><dd>Askari Bank Limited (ASCM)</dd><dt>${t("account")}</dt><dd>ALI SHER KHAN BURKI</dd><dt>IBAN</dt><dd class="iban">${iban}</dd></dl><p><button type="button" class="btn primary" id="iban">${I.copy}${t("copyIban")}</button></p></section></div>`;
+    <section class="panel pad stack"><h2>${t("support")}</h2><p>${t("supportText")}</p><dl class="dl"><dt>${t("bank")}</dt><dd>Askari Bank Limited (ASCM)</dd><dt>${t("account")}</dt><dd>ALI SHER KHAN BURKI</dd></dl><p class="iban">${iban.match(/.{1,4}/g).join(" ")}</p><p><button type="button" class="btn primary" id="iban">${I.copy}${t("copyIban")}</button></p></section></div>`;
   $("#iban").onclick = () => copy(iban);
 }
 
 /* ---------- shell ---------- */
 const PAGES = { ask: askPage, dictionary: dictionaryPage, grammar: grammarPage, check: checkPage, library: libraryPage, about: aboutPage, contact: contactPage };
-let current = "";
+let current = "", lastHash = "";
 function markTab() {
   document.querySelectorAll("#tabs a").forEach((a) => a.hash === "#" + current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
@@ -676,6 +717,9 @@ function route() {
   const [page, ...rest] = location.hash.slice(1).split("/");
   const name = PAGES[page] ? page : "ask", same = name === current && ["dictionary", "grammar"].includes(name);
   closePop(); showKeyboard(null);
+  if (lastHash === "#library") lib.at = scrollY;
+  lib.back = lastHash.startsWith("#library/") && location.hash === "#library";
+  lastHash = location.hash;
   document.title = `${t(name)} · Ormuri AI`;
   current = name;
   markTab();
@@ -688,7 +732,7 @@ function shell() {
   $("#lang").value = lang; showNet();
   $("#theme").innerHTML = I.theme; $("#theme").title = t("theme"); $("#theme").setAttribute("aria-label", t("theme"));
   $("#tabs").innerHTML = ["ask", "dictionary", "grammar", "check", "library"].map((p) => `<a href="#${p}">${I[p]}<span>${t(p)}</span></a>`).join("");
-  $("#foot").innerHTML = `<div><span>${info ? t("foot", { e: num(info.entries), v: info.verbs, t: info.works, b: info.books }) : ""}</span><span class="foot-links"><a href="#contact">${t("contact")}</a><a href="#about">${t("about")}</a></span></div>`;
+  $("#foot").innerHTML = `<a href="#about">${t("about")}</a><a href="#contact">${t("contact")}</a>`;
 }
 $("#lang").onchange = (e) => { lang = e.target.value; try { localStorage.setItem("ormuri_app_lang", lang); } catch { /* private mode */ } current = ""; main.innerHTML = ""; shell(); route(); };
 $("#theme").onclick = () => {
@@ -723,7 +767,7 @@ if (open) history.replaceState(null, "", "/" + ({ lexicon: "#dictionary", corpus
 shell(); route();
 addEventListener("hashchange", route);
 api("/api/status").then((d) => {
-  info = d; shell(); markTab(); if (current === "about") aboutPage(); if (current === "ask") daily();
+  info = d; shell(); markTab(); if (current === "about") aboutPage(); if (current === "ask") daily(); if (location.hash === "#dictionary") dictionaryPage();
   if (navigator.onLine !== false && reachable) keepApp(isInstalled() && !store.get("ormuri_told", false));
 }).catch(() => {});
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});
