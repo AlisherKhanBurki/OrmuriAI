@@ -85,6 +85,34 @@
   "pages": 151
  },
  {
+  "id": "folk-stories",
+  "shelf": "ormuri",
+  "lang": [
+   "oru"
+  ],
+  "title": "Ormuri Folk Stories",
+  "subtitle": [
+   "Stories of the people of Kaniguram",
+   "کانیگرم کے لوگوں کی کہانیاں",
+   "د کاڼیګرم د خلکو کیسې"
+  ],
+  "author": "Rozi Khan Burki (روزی خان برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Books/Ormuri Folk Stories.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 1,
+    "pages": 38,
+    "type": "pdf"
+   }
+  ],
+  "pages": 38
+ },
+ {
   "id": "proverbs-book",
   "shelf": "ormuri",
   "lang": [
@@ -262,6 +290,35 @@
    }
   ],
   "pages": 463
+ },
+ {
+  "id": "idioms-book",
+  "shelf": "ormuri",
+  "lang": [
+   "oru"
+  ],
+  "year": 2019,
+  "title": "وَرمَړو محاوري",
+  "subtitle": [
+   "Ormuri idioms, explained in Ormuri with examples",
+   "ارمڑی محاورے، مثالوں کے ساتھ",
+   "ارمړي محاورې، له مثالونو سره"
+  ],
+  "author": "Farah Naz Burki (فرح ناز برکي)",
+  "parts": [
+   {
+    "file": "Ormuri Books/ORMURI IDIOMS AND PHRASES-3 - Copy.pdf",
+    "title": [
+     "",
+     "",
+     ""
+    ],
+    "first": 0,
+    "pages": 214,
+    "type": "pdf"
+   }
+  ],
+  "pages": 214
  },
  {
   "id": "human-rights",

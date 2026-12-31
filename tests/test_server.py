@@ -30,7 +30,7 @@ def get(url, **headers):
 
 
 def test_every_section_of_every_book_opens(base):
-    assert len(server.BOOKS) == 23 == len({b["id"] for b in server.BOOKS})
+    assert len(server.BOOKS) == 25 == len({b["id"] for b in server.BOOKS})
     for b in server.BOOKS:
         assert b["pages"] == sum(p["pages"] for p in b["parts"])
         assert b["shelf"] in ("ormuri", "learn", "history", "research") and b["lang"] and 1 <= b.get("start", 1) <= b["pages"]

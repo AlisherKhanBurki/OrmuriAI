@@ -28,9 +28,9 @@ Pronunciation and word meanings always come from the dictionary. Each line shows
 - **Dictionary**: 6,968 entries with gender, plural, examples and usage in the texts
 - **Grammar**: sentence builder and tables for 50 verbs; forms not found in the texts are marked as predicted
 - **Check**: rule check of an Ormuri sentence, without AI
-- **Library**: 23 books on four shelves (in Ormuri, learning, history, research), shown as their original pages, and ten typed texts with search
+- **Library**: 25 books on four shelves (in Ormuri, learning, history, research), shown as their original pages, and ten typed texts with search
 
-**Without internet:** the app downloads its data when it is installed or first opened, and then the dictionary, grammar, check and library work offline (about 1.5 MB is saved on the device). The installed app also downloads the Ormuri and learning books (about 42 MB) by itself; the history and research books, and all books in a browser, are saved with the button below a page or on the shelf. Only AI answers need a connection. `frontend/offline.js` repeats the rules of `ormuri/` in JavaScript, and `tests/test_offline.py` (needs Node.js) compares the two, so run the tests after changing a rule.
+**Without internet:** the app downloads its data when it is installed or first opened, and then the dictionary, grammar, check and library work offline (about 1.5 MB is saved on the device). The installed app also downloads the Ormuri and learning books (about 44 MB) by itself; the history and research books, and all books in a browser, are saved with the button below a page or on the shelf. Only AI answers need a connection. `frontend/offline.js` repeats the rules of `ormuri/` in JavaScript, and `tests/test_offline.py` (needs Node.js) compares the two, so run the tests after changing a rule.
 
 ## Repository structure
 
