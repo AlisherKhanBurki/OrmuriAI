@@ -27,6 +27,7 @@ const TEXT = {
   e_quota: ["The AI limit is used up for the moment. Try again in a minute. The dictionary, grammar and library still work.", "اے آئی کی حد فی الحال پوری ہو گئی ہے۔ ایک منٹ بعد کوشش کریں۔ لغت، قواعد اور کتب خانہ کام کر رہے ہیں۔", "د AI حد اوس پوره شوې. یوه دقیقه وروسته هڅه وکړئ. قاموس، ګرامر او کتابتون کار کوي."],
   e_model: ["The AI did not answer this time. Please try again.", "اس بار جواب نہیں آیا۔ دوبارہ کوشش کریں۔", "دا ځل ځواب را نه غی. بیا هڅه وکړئ."],
 
+  brand: ["Ormuri AI", "ارموڑی", "ارموڑی"],
   daily: ["Word of the day", "آج کا لفظ", "د نن کلمه"], dailyMore: ["More about this word", "اس لفظ کی تفصیل", "د دې کلمې نور معلومات"], english: ["English", "انگریزی", "انګلیسي"],
   dictTitle: ["Dictionary", "لغت", "قاموس"], dictPh: ["Search in Ormuri, English or Urdu", "ارموڑی، انگریزی یا اردو میں تلاش کریں", "په ارمړي، انګلیسي یا اردو ولټوئ"],
   allClasses: ["All words", "تمام الفاظ", "ټولې کلمې"], c_noun: ["Nouns", "اسم", "نومونه"], c_verb: ["Verbs", "فعل", "کړونه"], c_adjective: ["Adjectives", "صفت", "ستاینومونه"], c_adverb: ["Adverbs", "متعلق فعل", "قیدونه"], c_pronoun: ["Pronouns", "ضمیر", "ضمیرونه"], c_particle: ["Particles", "حروف", "ادات"], c_phrase: ["Phrases", "محاورے", "اصطلاحات"],

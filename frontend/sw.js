@@ -39,14 +39,14 @@ const FILES = [
   '/covers/ormuri-language.webp',
   '/covers/efimov-2011.webp',
   '/covers/trofimov-2018.webp',
-  '/manifest.json?v=3',
-  '/favicon.svg?v=2',
-  '/favicon.ico?v=2',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/icon-maskable-192.png',
-  '/icon-maskable-512.png',
-  '/apple-touch-icon.png'
+  '/manifest.json?v=4',
+  '/favicon.svg?v=3',
+  '/favicon.ico?v=3',
+  '/icon-192.png?v=3',
+  '/icon-512.png?v=3',
+  '/icon-maskable-192.png?v=3',
+  '/icon-maskable-512.png?v=3',
+  '/apple-touch-icon.png?v=3'
 ];
 
 /* Part of the installation, so it goes on when the page is closed. If it fails, the app tries again when it is next opened. */
