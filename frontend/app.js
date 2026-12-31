@@ -183,7 +183,7 @@ async function daily() {
   el.className = "";
   el.innerHTML = `<a class="panel daily" href="#dictionary/${e.id}"><span class="tag">${t("daily")}</span><span class="big" lang="oru">${esc(e.word)}</span><span class="mean">${esc(lang === "en" ? first(e.en) : first(e.ur))}</span><span class="ipa">${esc(e.ipa)}</span>${I.go}</a>`;
 }
-function sendLabel() { const b = $(".send"); if (b) b.textContent = t(chat.abort ? "stop" : "send"); }
+function sendLabel() { const b = $("#composer .send"); if (b) { b.textContent = t(chat.abort ? "stop" : "send"); b.classList.toggle("primary", !chat.abort); } }
 /* earlier versions stored [mode, text] pairs */
 const recents = () => store.get("ormuri_recent", []).map((r) => Array.isArray(r) ? r[1] : r).filter((r) => typeof r === "string");
 function starters() {
@@ -198,16 +198,16 @@ function starters() {
     if (!box.value.startsWith(text)) box.value = text + box.value;
     box.dispatchEvent(new Event("input")); box.focus();
   });
-  $("#recent").innerHTML = recent.length ? `<details class="recent"><summary>${t("recent")}</summary><ul>${recent.slice(0, 6).map((p) => `<li><button type="button" dir="auto" data-ask>${esc(p)}</button></li>`).join("")}</ul><button type="button" class="link small" id="clear">${t("clear")}</button></details>` : "";
+  $("#recent").innerHTML = recent.length && !chat.abort ? `<details class="recent"><summary>${t("recent")}</summary><ul>${recent.slice(0, 6).map((p) => `<li><button type="button" dir="auto" data-ask>${esc(p)}</button></li>`).join("")}</ul><button type="button" class="link small" id="clear">${t("clear")}</button></details>` : "";
   $("#recent").querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => ask(b.textContent));
   if ($("#clear")) $("#clear").onclick = () => { store.set("ormuri_recent", []); starters(); };
 }
-const STAGES = ["understand", "lookup", "write", "check"];
+/* the mountains of the logo; they draw themselves while an answer is being made */
+const RIDGE = "M9 88 27 73 37 80 55 66 69 79 77 73 91 88";
 function turnHtml(turn, i) {
   const head = `<h2 class="asked" dir="auto">${esc(turn.prompt)}</h2>`;
   if (turn.stage) {
-    const list = turn.stage === "repair" ? [...STAGES, "repair"] : STAGES, now = list.indexOf(turn.stage);
-    return head + `<div class="panel"><ol class="progress" aria-live="polite">${list.map((s, n) => `<li class="${n < now ? "done" : n === now ? "now" : ""}">${t("s_" + s)}</li>`).join("")}</ol></div>`;
+    return head + `<div class="waiting"><svg viewBox="5 61 90 31" aria-hidden="true"><path d="${RIDGE}" /><path class="run" pathLength="1" d="${RIDGE}" /></svg><p id="stage" role="status">${t("s_" + turn.stage)}</p><p class="muted small slow">${t("slow")}</p></div>`;
   }
   if (turn.error) return head + `<div class="panel pad stack"><p>${esc(turn.error)}</p><p><button class="btn" type="button" data-retry="${i}">${t("again")}</button></p></div>`;
   const r = turn.result, state = r.lines[0]?.status;
@@ -275,7 +275,11 @@ async function ask(text, mode = "auto") {
         const [, event, data] = buf.slice(0, at).match(/^event: (\w+)\ndata: (.*)$/s) || [];
         if (!event) continue;
         const d = JSON.parse(data);
-        if (event === "stage") turn.stage = d.stage;
+        if (event === "stage") {
+          turn.stage = d.stage;
+          if ($("#stage")) $("#stage").textContent = t("s_" + d.stage); // only the words change, the drawing goes on
+          continue;
+        }
         else if (event === "error") throw Object.assign(new Error(d.error), { code: d.code });
         else {
           if (d.verbs.length) await loadVerbs().catch(() => {});
@@ -294,7 +298,7 @@ async function ask(text, mode = "auto") {
     else turn.error = errorText(e);
   }
   chat.abort = null;
-  sendLabel(); turns(); starters();
+  sendLabel(); turns(); starters(); daily();
 }
 
 /* ---------- Dictionary ---------- */

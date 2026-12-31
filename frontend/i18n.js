@@ -14,6 +14,7 @@ const TEXT = {
   recent: ["Recent questions", "حالیہ سوالات", "وروستۍ پوښتنې"], clear: ["Clear", "صاف کریں", "پاکول"],
   s_understand: ["Understanding your request", "آپ کا سوال سمجھا جا رہا ہے", "ستاسو پوښتنه لوستل کېږي"], s_lookup: ["Looking up words and real sentences", "الفاظ اور اصل جملے تلاش ہو رہے ہیں", "کلمې او اصلي جملې لټول کېږي"],
   s_write: ["Writing the answer", "جواب لکھا جا رہا ہے", "ځواب لیکل کېږي"], s_check: ["Checking every word and ending", "ہر لفظ اور صیغے کی جانچ", "هره کلمه او پای کتل کېږي"], s_repair: ["Correcting what the check found", "غلطیوں کی درستی", "تېروتنې سمول کېږي"],
+  slow: ["This can take up to a minute.", "اس میں ایک منٹ تک لگ سکتا ہے۔", "دا تر یوې دقیقې پورې وخت نیولی شي."],
   st_source: ["From the dictionary", "لغت سے", "له قاموسه"], st_rule: ["From the grammar rules", "قواعد سے", "د ګرامر له قاعدو"],
   st_yours: ["Your text", "آپ کا متن", "ستاسو متن"],
   st_checked: ["Written by AI, checked", "اے آئی نے لکھا، جانچ شدہ", "AI لیکلې، کتل شوې"], st_flagged: ["Not certain: ask a speaker", "یقینی نہیں: کسی اہلِ زبان سے پوچھیں", "ډاډه نه ده: له ویونکي وپوښتئ"],
