@@ -430,6 +430,7 @@ const Offline = (() => {
       if (name === "/api/corpus") return corpus(q);
       if (name === "/api/verbs") return q.id == null ? D.verbs : own(D.tables, q.id) ? D.tables[q.id] : null;
       if (name === "/api/books") return D.books;
+      if (name === "/api/practice") return D.practice;
       if (name === "/api/status") return D.status;
       if (name === "/api/check") { const text = body.text.trim().slice(0, 2000); return { success: true, ...annotate(text), ...check(text) }; }
       if (name === "/api/build") return build(body.frame);

@@ -60,7 +60,7 @@ def test_dictionary(phone):
 
 
 def test_library_and_grammar(phone):
-    r = [("/api/status", None), ("/api/books", None), ("/api/corpus", None), ("/api/verbs", None), ("/api/verbs?id=nothing", None), ("/api/corpus?work=nothing", None)]
+    r = [("/api/status", None), ("/api/books", None), ("/api/corpus", None), ("/api/practice", None), ("/api/verbs", None), ("/api/verbs?id=nothing", None), ("/api/corpus?work=nothing", None)]
     r += [(f"/api/verbs?id={v['id']}", None) for v in server.verbs({})["verbs"]]
     for w in server.K.corpus.values():
         r.append((f"/api/corpus?work={w['id']}", None))

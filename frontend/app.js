@@ -1,5 +1,5 @@
 "use strict";
-/* Ormuri AI interface: five sections behind the URL hash, no framework. */
+/* Ormuri AI interface: five sections behind the URL hash, no framework. The Practice section is in practice.js. */
 const $ = (s, el = document) => el.querySelector(s);
 const main = $("#main"), root = document.documentElement;
 const store = {
@@ -17,6 +17,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const prose = (s) => lang === "en" ? esc(s).replace(/[\u0600-\u06ff\u0750-\u077f]+(?:[\s\u200c]+[\u0600-\u06ff\u0750-\u077f]+)*/g, (m) => `<bdi class="or" lang="oru">${m}</bdi>`).replace(/[«»]/g, "") : esc(s).replace(/«([^»]*)»/g, '<bdi class="or" lang="oru"><b>$1</b></bdi>');
 const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
+  practice: icon('<rect x="8" y="3.5" width="12" height="14" rx="2"/><path d="M16 20.5H6a2 2 0 0 1-2-2V8M11.5 10.5l2 2 3.5-4"/>'), close: icon('<path d="M6 6l12 12M18 6 6 18"/>'),
   ask: icon('<path d="M4 5h16v11H9l-5 4z"/>'), dictionary: icon('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>'),
   grammar: icon('<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>'), check: icon('<path d="M4 12.5l5 5L20 6.5"/>'), library: icon('<path d="M5 4v16M9 4v16M13 4.5l5 15.5"/>'),
   keyboard: icon('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8"/>'), copy: icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
@@ -354,10 +355,11 @@ async function entry(id, today = false) {
     const rows = [urFirst ? e.en && [t("english"), en] : e.ur && [t("urdu"), ur], e.plural && [t("plural"), `<bdi class="or">${esc(e.plural)}</bdi> ${e.plural_source === "rule" ? `<span class="muted small">(${t("predicted")})</span>` : ""}`],
       e.feminine && [t("fem"), `<bdi class="or">${esc(e.feminine)}</bdi>`]].filter(Boolean);
     const about = [kind, e.class === "noun" && (e.gender ? t(e.gender) : `${t("gender")}: ${t("nogender")}`), `${t("seen")}: ${t("times", { n: num(e.count) })}`].filter(Boolean);
-    box.innerHTML = `<div class="stack"><div>${today ? `<p class="tag">${t("daily")}</p>` : ""}<div class="entry-head"><h2 class="entry-word" lang="oru">${esc(e.word)}</h2><span class="ipa">${esc(e.ipa)}</span></div><p class="lead">${urFirst ? ur : en}</p><p class="facts">${about.map((x) => `<span>${x}</span>`).join("")}</p></div>
+    box.innerHTML = `<div class="stack"><div>${today ? `<p class="tag">${t("daily")}</p>` : ""}<div class="entry-head"><h2 class="entry-word" lang="oru">${esc(e.word)}</h2><span class="ipa">${esc(e.ipa)}</span></div><p class="lead">${urFirst ? ur : en}</p><p class="facts">${about.map((x) => `<span>${x}</span>`).join("")}</p>${today ? "" : `<button type="button" class="btn" id="mine" style="margin-top:.75rem">${t(isMine(e.id) ? "mineDrop" : "mineAdd")}</button>`}</div>
       ${rows.length ? `<dl class="dl">${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>` : ""}
       ${e.examples.length ? `<div><h3>${t("examples")}</h3>${e.examples.map((x) => `<div class="quote"><p class="or" lang="oru">${esc(x.or)}</p><p class="ipa small">${esc(x.ipa)}</p><p dir="auto">${esc(lang === "en" ? x.en || x.ur : x.ur || x.en)}</p></div>`).join("")}</div>` : ""}
       ${e.usage.length ? `<div><h3>${t("usage")}</h3>${e.usage.map((u) => `<div class="quote"><p class="or" lang="oru">${esc(u.or)}</p></div>`).join("")}</div>` : ""}</div>`;
+    if (!today) $("#mine").onclick = () => { toggleMine(e); $("#mine").textContent = t(isMine(e.id) ? "mineDrop" : "mineAdd"); };
     box.scrollTop = 0;
     if (!today && matchMedia("(max-width: 860px)").matches) scrollTo(0, 0);
   } catch (e) { box.innerHTML = `<p>${errorText(e)}</p>`; }
@@ -369,6 +371,7 @@ const loadVerbs = async () => verbData ||= await api("/api/verbs");
 const verbName = (id) => { const v = verbData?.verbs.find((x) => x.id === id); return v && lang !== "en" ? v.ur || v.en : v?.en || id; };
 const PERSONS = ["1sg", "2sg", "3sg", "1pl", "2pl", "3pl"];
 const form = { subject: "1sg", gender: "m", verb: "eat", tense: "past", object: "bread", plural: false, place: "", rel: "to", time: "", negative: false };
+const grammarTabs = () => `<nav class="switch" id="gtabs" aria-label="${t("grammar")}"><a href="#grammar">${t("builder")}</a><a href="#grammar/${form.verb}">${t("verbs")}</a><a href="#check"${current === "check" ? ' aria-current="page"' : ""}>${t("check")}</a></nav>`;
 async function grammarPage(id) {
   try { await loadVerbs(); } catch (e) { main.innerHTML = `<p>${errorText(e)}</p>`; return; }
   if (!location.hash.startsWith("#grammar")) return;
@@ -381,7 +384,7 @@ async function grammarPage(id) {
     const pick = (name, label, list) => `<label class="field"><span>${label}</span><select class="select" name="${name}">${opt(list, form[name])}</select></label>`;
     const extra = form.gender === "f" || form.time || form.place || form.plural || form.negative;
     main.innerHTML = `<h1 class="sr">${t("gramTitle")}</h1><div class="stack">
-      <nav class="switch" id="gtabs"><a href="#grammar">${t("builder")}</a><a href="#grammar/${form.verb}">${t("verbs")}</a></nav>
+      ${grammarTabs()}
       <section class="panel" id="gbuild" aria-label="${t("builder")}"><div class="line result" id="br" aria-live="polite"></div><div class="pad"><form id="bf"><div class="builder">
         ${pick("subject", t("subject"), [...PERSONS.map((p) => [p, t(p)]), ...nouns.slice(0, 13)])}
         ${pick("verb", t("verb"), verbData.verbs.filter((v) => v.id !== "be").map((v) => [v.id, vname(v)]))}
@@ -459,7 +462,7 @@ async function verbTable(id) {
 /* ---------- Check ---------- */
 let checkText = "";
 function checkPage() {
-  main.innerHTML = `<div class="narrow stack ask fresh" id="checkpage"><div class="page-head"><h1>${t("checkTitle")}</h1><p class="muted">${t("checkLead")}</p></div>
+  main.innerHTML = `${grammarTabs()}<div class="narrow stack ask fresh" id="checkpage"><div class="page-head"><h1>${t("checkTitle")}</h1><p class="muted">${t("checkLead")}</p></div>
     <form class="panel composer" id="cf"><label class="sr" for="ct">${t("checkTitle")}</label><textarea class="or" id="ct" dir="rtl" lang="oru" maxlength="2000" rows="1" placeholder="${t("checkPh")}"></textarea>
     <div class="composer-bar">${kbButton("ct")}<button class="btn primary send" type="submit">${t("checkBtn")}</button></div></form><div class="chips one" id="cx"><button type="button">${t("tryExample")}</button></div><div id="cr" aria-live="polite"></div></div>`;
   const box = $("#ct"), grow = () => { box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };
@@ -712,15 +715,16 @@ function aboutPage() {
 }
 
 /* ---------- shell ---------- */
-const PAGES = { ask: askPage, dictionary: dictionaryPage, grammar: grammarPage, check: checkPage, library: libraryPage, about: aboutPage, contact: contactPage };
+const PAGES = { ask: askPage, practice: practicePage, dictionary: dictionaryPage, grammar: grammarPage, check: checkPage, library: libraryPage, about: aboutPage, contact: contactPage };
 let current = "", lastHash = "";
 function markTab() {
-  document.querySelectorAll("#tabs a").forEach((a) => a.hash === "#" + current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const tab = "#" + (current === "check" ? "grammar" : current); // the check is a part of grammar
+  document.querySelectorAll("#tabs a").forEach((a) => a.hash === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
 function route() {
   const [page, ...rest] = location.hash.slice(1).split("/");
   const name = PAGES[page] ? page : "ask", same = name === current && ["dictionary", "grammar"].includes(name);
-  closePop(); showKeyboard(null);
+  closePop(); showKeyboard(null); document.body.classList.remove("lesson");
   if (lastHash === "#library") lib.at = scrollY;
   lib.back = lastHash.startsWith("#library/") && location.hash === "#library";
   lastHash = location.hash;
@@ -735,7 +739,7 @@ function shell() {
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
   $("#lang").value = lang; showNet();
   $("#theme").innerHTML = I.theme; $("#theme").title = t("theme"); $("#theme").setAttribute("aria-label", t("theme"));
-  $("#tabs").innerHTML = ["ask", "dictionary", "grammar", "check", "library"].map((p) => `<a href="#${p}">${I[p]}<span>${t(p)}</span></a>`).join("");
+  $("#tabs").innerHTML = ["ask", "practice", "dictionary", "grammar", "library"].map((p) => `<a href="#${p}">${I[p]}<span>${t(p)}</span></a>`).join("");
   $("#foot").innerHTML = `<a href="#about">${t("about")}</a><a href="#contact">${t("contact")}</a>`;
 }
 $("#lang").onchange = (e) => { lang = e.target.value; try { localStorage.setItem("ormuri_app_lang", lang); } catch { /* private mode */ } current = ""; main.innerHTML = ""; shell(); route(); };

@@ -50,6 +50,29 @@ def _daily():
 DAILY = _daily()
 
 
+def _practice():
+    """The course of the Practice page. data/practice.json has the chosen words with short meanings, the gaps: sentences in which one of them is hidden,
+    and the pairs so close in meaning that they must not stand apart as right and wrong.
+    A word is an entry number, "v:" and a verb, or "x:" and an example sentence (entry number.position)."""
+    with open(os.path.join(BASE_DIR, "data", "practice.json"), encoding="utf-8") as f:
+        course = json.load(f)
+
+    def example(ref):
+        n, i = ref.split(".")
+        return K.entries[int(n)]["ex"][int(i)]
+
+    def ipa(key):
+        if isinstance(key, int):
+            return K.entries[key]["ipa"]
+        return TUTOR.verb_table(key[2:])["ipa"] if key.startswith("v:") else example(key[2:])["ipa"]
+    return {"topics": [{"id": t["id"], "name": t["name"], "words": [{"k": k, "w": w, "ipa": ipa(k), "m": m} for k, w, *m in t["words"]]} for t in course["topics"]],
+            "gaps": [{"k": k, "or": " ".join(example(ref)["or"].split()), "ipa": example(ref)["ipa"], "m": m} for k, ref, *m in course["gaps"]],
+            "apart": course["apart"]}
+
+
+PRACTICE = _practice()
+
+
 class BadRequest(ValueError):
     pass
 
@@ -170,12 +193,12 @@ def status(_):
             "running_words": sum(K.count.values()), "works": len(works), "books": len(BOOKS), "verbs": len(grammar.VERBS) + 1, "modes": list(MODES), "offline_version": offline.VERSION, "daily": DAILY}
 
 
-GET = {"/api/status": status, "/api/dictionary": dictionary, "/api/verbs": verbs, "/api/corpus": corpus, "/api/books": books}
+GET = {"/api/status": status, "/api/dictionary": dictionary, "/api/verbs": verbs, "/api/corpus": corpus, "/api/books": books, "/api/practice": lambda q: PRACTICE}
 POST = {"/api/generate": ask, "/api/check": check, "/api/build": build}
 
 
 def offline_file():
-    return offline.packed(TUTOR, lambda: {"status": status({}), "verbs": verbs({}), "books": books({}), "corpus": corpus({})})
+    return offline.packed(TUTOR, lambda: {"status": status({}), "verbs": verbs({}), "books": books({}), "corpus": corpus({}), "practice": PRACTICE})
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -324,6 +347,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def run_server(port=PORT):
+    ThreadingHTTPServer.request_queue_size = 128  # the default of 5 refuses visitors who arrive at the same moment
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"Ormuri AI on http://localhost:{port}  ({len(K.entries):,} dictionary entries, {len(llm.POOL.keys)} API keys, model {llm.MODEL})", flush=True)
     try:

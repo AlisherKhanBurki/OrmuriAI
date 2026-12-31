@@ -13,7 +13,7 @@ import threading
 from . import checker, grammar, knowledge
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_SOURCES = ("data/dictionary.json", "data/corpus.json", "data/evidence.json", "data/books.json", "data/daily.json", "ormuri/grammar.py", "ormuri/knowledge.py",
+_SOURCES = ("data/dictionary.json", "data/corpus.json", "data/evidence.json", "data/books.json", "data/daily.json", "data/practice.json", "ormuri/grammar.py", "ormuri/knowledge.py",
             "ormuri/checker.py", "ormuri/pipeline.py", "ormuri/offline.py", "ormuri/text.py", "server.py")
 
 
@@ -29,7 +29,7 @@ VERSION = _version()
 
 
 def bundle(tutor, extra):
-    """extra: the ready answers of the server that need no input (status, verbs, books, corpus)."""
+    """extra: the ready answers of the server that need no input (status, verbs, books, corpus, practice)."""
     k = tutor.k
     k_gender = {w: g for w in k.by_word if (g := k.gender(w))}
     names = ["be", *grammar.VERBS]

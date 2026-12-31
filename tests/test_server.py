@@ -1,6 +1,7 @@
 """The books are served in ranges, and nothing outside data/books.json can be fetched."""
 import json
 import os
+import re
 import sys
 import threading
 import urllib.error
@@ -50,6 +51,27 @@ def test_every_word_of_the_day_is_found():
     with open(os.path.join(server.BASE_DIR, "data", "daily.json"), encoding="utf-8") as f:
         assert len(server.DAILY) == len(json.load(f)) == len(set(server.DAILY)) > 100
     assert all(server.K.entries[i]["ur"] and server.K.entries[i]["ipa"] for i in server.DAILY)
+
+
+def test_practice_uses_the_words_of_the_dictionary():
+    with open(os.path.join(server.BASE_DIR, "data", "practice.json"), encoding="utf-8") as f:
+        course = json.load(f)
+    entries, verbs = server.K.entries, {v["id"]: v["infinitive"] for v in server.verbs({})["verbs"]}
+
+    def example(ref):
+        n, i = ref.split(".")
+        return " ".join(entries[int(n)]["ex"][int(i)]["or"].split())
+    seen = {}
+    for topic in course["topics"]:
+        assert len(topic["name"]) == 3 and all(topic["name"]) and len(topic["words"]) >= 5
+        for key, word, *sense in topic["words"]:
+            assert word == (entries[key]["hw"] if isinstance(key, int) else verbs[key[2:]] if key.startswith("v:") else example(key[2:]))
+            assert len(sense) == 3 and all(sense) and key not in seen
+            seen[key] = word
+    for key, ref, *sense in course["gaps"]:
+        assert seen[key] in [re.sub(r"[^\w\u064b-\u065f]", "", w) for w in example(ref).split()] and len(sense) == 3 and all(sense)
+    assert all(len(pair) == 2 and set(pair) <= set(seen) for pair in course["apart"])
+    assert all(w["ipa"] for t in server.PRACTICE["topics"] for w in t["words"])
 
 
 def test_ranges(base):
